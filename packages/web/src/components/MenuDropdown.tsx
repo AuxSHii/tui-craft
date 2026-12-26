@@ -8,7 +8,11 @@ const SIZES = [
   { label: '120×36', w: 120, h: 36 },
 ] as const;
 
-export const MenuDropdown: React.FC = () => {
+interface MenuDropdownProps {
+  onOpenCode: () => void;
+}
+
+export const MenuDropdown: React.FC<MenuDropdownProps> = ({ onOpenCode }) => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const scene = useFreeformStore((s) => s.scene);
@@ -68,8 +72,15 @@ export const MenuDropdown: React.FC = () => {
         </svg>
       </button>
 
-      {/* Top-right single clean Export button */}
+      {/* Top-right Code & Export buttons */}
       <div className="fixed top-3.5 right-3.5 z-40 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenCode}
+          className="h-9 px-3.5 rounded-xl bg-[#161114] hover:bg-[#24181f] border border-[#36242e] text-[12.5px] font-medium text-cream shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors"
+        >
+          Code
+        </button>
         <button
           type="button"
           onClick={handleExport}

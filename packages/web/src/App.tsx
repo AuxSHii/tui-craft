@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { CodeDrawer } from './components/CodeDrawer';
 import { FloatingInspector } from './components/FloatingInspector';
 import { FloatingToolbar } from './components/FloatingToolbar';
 import { FreeformCanvas } from './components/FreeformCanvas';
@@ -6,6 +7,7 @@ import { MenuDropdown } from './components/MenuDropdown';
 import { useFreeformStore } from './store/freeformStore';
 
 export const App: React.FC = () => {
+  const [codeOpen, setCodeOpen] = useState(false);
   const zoom = useFreeformStore((s) => s.zoom);
   const canUndo = useFreeformStore((s) => s.past.length > 0);
   const canRedo = useFreeformStore((s) => s.future.length > 0);
@@ -96,9 +98,10 @@ export const App: React.FC = () => {
   return (
     <div className="h-screen w-screen bg-[#08080a] overflow-hidden relative text-cream">
       <FreeformCanvas />
-      <MenuDropdown />
+      <MenuDropdown onOpenCode={() => setCodeOpen(true)} />
       <FloatingToolbar />
       <FloatingInspector />
+      <CodeDrawer open={codeOpen} onClose={() => setCodeOpen(false)} />
 
       {/* Minimal bottom-left zoom & undo/redo strip (Excalidraw-inspired) */}
       <div className="fixed bottom-3.5 left-3.5 z-30 flex items-center gap-2 select-none">
