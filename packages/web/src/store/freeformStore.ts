@@ -1,6 +1,7 @@
 import {
   FreeformSceneSchema,
   createBlankFreeformScene,
+  createLogViewerScene,
   createMinimalMonitorScene,
   createMinimalPlayerScene,
   createNotesAppScene,
@@ -13,7 +14,7 @@ import { produce } from 'immer';
 import { create } from 'zustand';
 
 export type EditorTool = 'select' | FreeformKind;
-export type FreeformTemplateId = 'blank' | 'minimal-player' | 'minimal-monitor' | 'notes-app';
+export type FreeformTemplateId = 'blank' | 'minimal-player' | 'minimal-monitor' | 'notes-app' | 'log-viewer';
 
 const MAX_HISTORY = 80;
 
@@ -294,7 +295,9 @@ export const useFreeformStore = create<FreeformStore>((set, get) => ({
           ? createMinimalMonitorScene()
           : id === 'notes-app'
             ? createNotesAppScene()
-            : createMinimalPlayerScene();
+            : id === 'log-viewer'
+              ? createLogViewerScene()
+              : createMinimalPlayerScene();
     set((s) => ({
       past: pushPast(s.past, prev),
       future: [],

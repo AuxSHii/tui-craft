@@ -1,0 +1,21 @@
+{
+  "name": "@tuicraft/cli",
+  "version": "0.1.0",
+  "description": "CLI compiler for tuicraft .tui.json scenes (Rust ratatui & Go bubbletea)",
+  "type": "module",
+  "bin": {
+    "tuicraft": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tuicraft/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

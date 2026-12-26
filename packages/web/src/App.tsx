@@ -6,7 +6,9 @@ import { FloatingToolbar } from './components/FloatingToolbar';
 import { FreeformCanvas } from './components/FreeformCanvas';
 import { MenuDropdown } from './components/MenuDropdown';
 import { TerminalTestModal } from './components/TerminalTestModal';
+import { getConnectedFolderName, writeSceneToConnectedFolder } from './store/folderSync';
 import { useFreeformStore } from './store/freeformStore';
+import { decodeSceneFromHash } from './store/shareLink';
 
 export const App: React.FC = () => {
   const [codeOpen, setCodeOpen] = useState(false);
@@ -28,6 +30,13 @@ export const App: React.FC = () => {
   const setToast = useFreeformStore((s) => s.setToast);
 
   useEffect(() => {
+    const shared = decodeSceneFromHash();
+    if (shared) {
+      useFreeformStore.getState().importJson(JSON.stringify(shared));
+    }
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 2400);
     return () => window.clearTimeout(t);
@@ -42,6 +51,17 @@ export const App: React.FC = () => {
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (getConnectedFolderName()) {
+          void writeSceneToConnectedFolder(useFreeformStore.getState().scene).then((ok) => {
+            if (ok) setToast(`Synced to ${getConnectedFolderName()}`);
+          });
+        } else {
+          setToast('Use ≡ → Connect local folder to enable Ctrl+S sync');
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();

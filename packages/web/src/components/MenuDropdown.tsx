@@ -1,5 +1,7 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { connectLocalFolder, getConnectedFolderName, writeSceneToConnectedFolder } from '../store/folderSync';
 import { useFreeformStore } from '../store/freeformStore';
+import { encodeSceneToHashUrl } from '../store/shareLink';
 
 const SIZES = [
   { label: '60×20', w: 60, h: 20 },
@@ -15,6 +17,7 @@ interface MenuDropdownProps {
 
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({ onOpenCode, onOpenTest }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [folderName, setFolderName] = useState<string | null>(getConnectedFolderName());
 
   const scene = useFreeformStore((s) => s.scene);
   const menuOpen = useFreeformStore((s) => s.menuOpen);
@@ -114,6 +117,46 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({ onOpenCode, onOpenTe
             </button>
             <button type="button" onClick={() => loadTemplate('notes-app')} className="menu-item">
               <span>Template: Notes Workspace</span>
+            </button>
+            <button type="button" onClick={() => loadTemplate('log-viewer')} className="menu-item">
+              <span>Template: Log Viewer</span>
+            </button>
+
+            <div className="h-px bg-hair my-1" />
+
+            <button
+              type="button"
+              onClick={async () => {
+                const url = encodeSceneToHashUrl(scene);
+                window.history.replaceState(null, '', url);
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setToast('Share link copied to clipboard');
+                } catch {
+                  setToast('Updated share URL in address bar');
+                }
+                setMenuOpen(false);
+              }}
+              className="menu-item"
+            >
+              <span>Share link</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await connectLocalFolder();
+                if (res.ok && res.name) {
+                  setFolderName(res.name);
+                  await writeSceneToConnectedFolder(scene);
+                  setToast(`Synced to ${res.name} (Ctrl+S)`);
+                } else if (res.error) {
+                  setToast(res.error);
+                }
+                setMenuOpen(false);
+              }}
+              className="menu-item"
+            >
+              <span>{folderName ? `Sync: ${folderName}` : 'Connect local folder'}</span>
             </button>
 
             <div className="h-px bg-hair my-1" />
