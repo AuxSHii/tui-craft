@@ -1,6 +1,11 @@
 node_modules/
 dist/
 coverage/
+verification/.generated/
+verification/rust-check/src/ui_generated.rs
+verification/rust-check/target/
+verification/go-check/ui_generated.go
+verification/go-check/tuicraft-go-check*
 *.log
 .DS_Store
 Thumbs.db

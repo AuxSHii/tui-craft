@@ -5,6 +5,7 @@ import { FloatingInspector } from './components/FloatingInspector';
 import { FloatingToolbar } from './components/FloatingToolbar';
 import { FreeformCanvas } from './components/FreeformCanvas';
 import { MenuDropdown } from './components/MenuDropdown';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { TerminalTestModal } from './components/TerminalTestModal';
 import { getConnectedFolderName, writeSceneToConnectedFolder } from './store/folderSync';
 import { useFreeformStore } from './store/freeformStore';
@@ -14,6 +15,7 @@ export const App: React.FC = () => {
   const [codeOpen, setCodeOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [animOpen, setAnimOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const zoom = useFreeformStore((s) => s.zoom);
   const canUndo = useFreeformStore((s) => s.past.length > 0);
   const canRedo = useFreeformStore((s) => s.future.length > 0);
@@ -81,7 +83,11 @@ export const App: React.FC = () => {
       if (editing) return;
 
       const k = e.key.toLowerCase();
-      if (e.key === 'Escape') {
+      if (e.key === '?') {
+        e.preventDefault();
+        setHelpOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setHelpOpen(false);
         setTool('select');
         select(null);
       } else if (k === 'v') setTool('select');
@@ -128,17 +134,29 @@ export const App: React.FC = () => {
       <AnimationStrip open={animOpen} onClose={() => setAnimOpen(false)} />
       <TerminalTestModal open={testOpen} onClose={() => setTestOpen(false)} />
       <CodeDrawer open={codeOpen} onClose={() => setCodeOpen(false)} />
+      <ShortcutsModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
-      {/* Minimal bottom-right Animation strip toggle */}
-      {!animOpen && (
+      {/* Minimal bottom-right Animation & Shortcuts pills */}
+      <div className="fixed bottom-3.5 right-3.5 z-30 flex items-center gap-2 select-none">
+        {!animOpen && (
+          <button
+            type="button"
+            onClick={() => setAnimOpen(true)}
+            className="float-panel h-9 px-3.5 text-[12px] font-medium text-blush hover:text-cream"
+          >
+            Animate
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setAnimOpen(true)}
-          className="float-panel fixed bottom-3.5 right-3.5 z-30 h-9 px-3.5 text-[12px] font-medium text-blush hover:text-cream select-none"
+          onClick={() => setHelpOpen(true)}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="float-panel w-9 h-9 text-[13px] font-mono text-blush hover:text-cream flex items-center justify-center"
         >
-          Animate
+          ?
         </button>
-      )}
+      </div>
 
       {/* Minimal bottom-left zoom & undo/redo strip (Excalidraw-inspired) */}
       <div className="fixed bottom-3.5 left-3.5 z-30 flex items-center gap-2 select-none">
