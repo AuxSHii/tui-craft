@@ -1,7 +1,7 @@
 import { CellBuffer } from '../buffer/cellBuffer.js';
 import type { ColorMode } from '../buffer/color.js';
 import type { FreeformElement, FreeformScene } from '../ir/freeform.js';
-import { renderMonolineBanner } from './bannerFont.js';
+import { renderStyledBanner } from './bannerFont.js';
 
 const SPARK_BLOCKS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'] as const;
 
@@ -14,7 +14,6 @@ export function renderFreeformElement(buffer: CellBuffer, el: FreeformElement, s
     buffer.fillRect(rect, ' ', { fg, bg });
   }
 
-  // Optional outer border frame on any element
   if (el.border && el.border !== 'none' && el.width >= 2 && el.height >= 2) {
     buffer.drawBox(
       rect,
@@ -35,7 +34,6 @@ export function renderFreeformElement(buffer: CellBuffer, el: FreeformElement, s
 
   switch (el.kind) {
     case 'box':
-      // Pure frame / container with optional centered label
       if (el.text) {
         const midY = iy + Math.floor((ih - 1) / 2);
         buffer.drawText(ix, midY, el.text, iw, { fg, bg: bg ?? sceneBg, bold: el.bold }, el.align);
@@ -66,15 +64,115 @@ export function renderFreeformElement(buffer: CellBuffer, el: FreeformElement, s
           iy + i,
           lines[i]!,
           iw,
-          {
-            fg,
-            bg: bg ?? sceneBg,
-            bold: el.bold,
-            italic: el.italic,
-            underline: el.underline,
-          },
+          { fg, bg: bg ?? sceneBg, bold: el.bold, italic: el.italic, underline: el.underline },
           el.align,
         );
+      }
+      break;
+    }
+
+    case 'badge': {
+      const midY = iy + Math.floor((ih - 1) / 2);
+      buffer.drawText(
+        ix,
+        midY,
+        el.text ?? '● LIVE',
+        iw,
+        { fg, bg: bg ?? sceneBg, bold: true },
+        el.align,
+      );
+      break;
+    }
+
+    case 'input': {
+      const midY = iy + Math.floor((ih - 1) / 2);
+      const val = el.text || el.placeholder || 'Search…';
+      const isPlaceholder = !el.text;
+      buffer.drawText(
+        ix + 1,
+        midY,
+        `› ${val}`,
+        Math.max(0, iw - 2),
+        { fg: isPlaceholder ? '#8f757a' : fg, bg: bg ?? sceneBg, italic: isPlaceholder },
+        'left',
+      );
+      break;
+    }
+
+    case 'tabs': {
+      const items = el.items && el.items.length > 0 ? el.items : ['Home', 'Logs', 'Config'];
+      const activeIdx = Math.max(0, Math.min(items.length - 1, el.activeIndex ?? 0));
+      const mode = el.variant ?? 'underline';
+      let cx = ix;
+      const limit = ix + iw;
+      items.forEach((tab, idx) => {
+        if (cx >= limit) return;
+        const active = idx === activeIdx;
+        if (mode === 'pill') {
+          const label = ` ${tab} `;
+          buffer.drawText(cx, iy, label, limit - cx, {
+            fg: active ? (bg ?? sceneBg) : '#8f757a',
+            bg: active ? fg : (bg ?? sceneBg),
+            bold: active,
+          });
+          cx += label.length + 1;
+        } else if (mode === 'bracket') {
+          const label = active ? `[${tab}]` : ` ${tab} `;
+          buffer.drawText(cx, iy, label, limit - cx, {
+            fg: active ? fg : '#8f757a',
+            bg: bg ?? sceneBg,
+            bold: active,
+          });
+          cx += label.length + 1;
+        } else {
+          const label = ` ${tab} `;
+          buffer.drawText(cx, iy, label, limit - cx, {
+            fg: active ? '#f2dace' : '#8f757a',
+            bg: bg ?? sceneBg,
+            bold: active,
+            underline: active,
+          });
+          cx += label.length + 1;
+        }
+      });
+      break;
+    }
+
+    case 'table': {
+      const headers = el.columns && el.columns.length > 0 ? el.columns : ['Name', 'Status', 'Value'];
+      const rows = el.rows ?? ['api-1 | running | 14%', 'worker | idle | 2%'];
+      const mode = el.variant ?? 'lined';
+      const colW = Math.max(4, Math.floor(iw / headers.length));
+
+      headers.forEach((h, i) => {
+        const cw = i === headers.length - 1 ? iw - i * colW : colW - 1;
+        buffer.drawText(ix + i * colW, iy, h, cw, { fg, bg: bg ?? sceneBg, bold: true });
+      });
+
+      let startY = iy + 1;
+      if (mode === 'lined' && ih > 2) {
+        for (let x = 0; x < iw; x++) {
+          buffer.set(ix + x, iy + 1, { char: '─', fg: '#4a333e', bg: bg ?? sceneBg });
+        }
+        startY = iy + 2;
+      }
+
+      const sel = el.selectedIndex ?? 0;
+      for (let r = 0; r < rows.length && startY + r < iy + ih; r++) {
+        const isSel = r === sel;
+        const rowBg = isSel ? '#24141d' : (bg ?? sceneBg);
+        if (isSel) {
+          buffer.fillRect({ x: ix, y: startY + r, width: iw, height: 1 }, ' ', { fg, bg: rowBg });
+        }
+        const cells = rows[r]!.split('|').map((s) => s.trim());
+        headers.forEach((_, i) => {
+          const cw = i === headers.length - 1 ? iw - i * colW : colW - 1;
+          buffer.drawText(ix + i * colW, startY + r, cells[i] ?? '', cw, {
+            fg: isSel ? '#f2dace' : '#cbb0b0',
+            bg: rowBg,
+            bold: isSel,
+          });
+        });
       }
       break;
     }
@@ -82,16 +180,15 @@ export function renderFreeformElement(buffer: CellBuffer, el: FreeformElement, s
     case 'banner':
     case 'image': {
       const style = el.kind === 'image' ? 'half_block' : (el.bannerStyle ?? 'monoline');
-      if (style === 'monoline' && el.kind === 'banner') {
-        const rows = renderMonolineBanner(el.text || 'TUICRAFT');
-        const startY = iy + Math.max(0, Math.floor((ih - 3) / 2));
-        for (let r = 0; r < 3 && startY + r < iy + ih; r++) {
+      if (el.kind === 'banner' && style !== 'braille' && style !== 'half_block') {
+        const rows = renderStyledBanner(el.text || 'TUICRAFT', style);
+        const startY = iy + Math.max(0, Math.floor((ih - rows.length) / 2));
+        for (let r = 0; r < rows.length && startY + r < iy + ih; r++) {
           buffer.drawText(ix, startY + r, rows[r]!, iw, { fg, bg: bg ?? sceneBg }, el.align);
         }
         break;
       }
 
-      // Baked deterministic cell grid for Braille / Half-Block banners & images
       const gw = el.gridWidth ?? 0;
       const gh = el.gridHeight ?? 0;
       if (el.cells && gw > 0 && gh > 0 && el.cells.length >= gw * gh) {

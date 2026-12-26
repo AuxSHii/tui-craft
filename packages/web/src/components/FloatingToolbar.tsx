@@ -77,6 +77,49 @@ const TOOLS: Array<{ id: EditorTool; label: string; key: string; icon: React.Rea
     ),
   },
   {
+    id: 'table',
+    label: 'Table',
+    key: 'G',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 10h18M9 10v10" />
+      </svg>
+    ),
+  },
+  {
+    id: 'tabs',
+    label: 'Tabs',
+    key: 'K',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <path d="M4 9h6l2 3h8v7H4z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'input',
+    label: 'Search input',
+    key: 'F',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <rect x="3" y="7" width="18" height="10" rx="2" />
+        <path d="M7 12h4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'badge',
+    label: 'Badge / chip',
+    key: 'P',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <rect x="4" y="8" width="16" height="8" rx="4" />
+        <circle cx="9" cy="12" r="1.4" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
     id: 'sparkline',
     label: 'Sparkline',
     key: 'C',

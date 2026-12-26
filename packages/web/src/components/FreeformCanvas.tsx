@@ -67,7 +67,7 @@ export const FreeformCanvas: React.FC = () => {
       const gw = Math.max(2, el.width - 2 * b);
       const gh = Math.max(1, el.height - 2 * b);
       const mode = el.kind === 'image' ? 'half_block' : (el.bannerStyle === 'half_block' ? 'half_block' : 'braille');
-      const key = `${el.kind}|${mode}|${gw}x${gh}|${el.text ?? ''}|${el.fontFamily ?? 'Pacifico'}|${el.fg}|${el.gradientEnd ?? ''}|${el.threshold ?? 110}|${(el.imageDataUrl ?? '').length}`;
+      const key = `${el.kind}|${mode}|${gw}x${gh}|${el.text ?? ''}|${el.fontFamily ?? 'Syne'}|${el.fg}|${el.gradientEnd ?? ''}|${el.threshold ?? 135}|${(el.imageDataUrl ?? '').length}`;
 
       const hasValid =
         el.gridWidth === gw &&
@@ -84,11 +84,11 @@ export const FreeformCanvas: React.FC = () => {
         gridWidth: gw,
         gridHeight: gh,
         text: el.text ?? 'tuicraft',
-        fontFamily: el.fontFamily ?? 'Pacifico',
+        fontFamily: el.fontFamily ?? 'Syne',
         fgColor: el.fg ?? '#f2dace',
         gradientEndColor: el.gradientEnd,
         imageDataUrl: el.imageDataUrl,
-        threshold: el.threshold ?? 110,
+        threshold: el.threshold ?? 135,
       }).then((res) => {
         if (!cancelled) {
           bakeCellsSilent(el.id, res.gridWidth, res.gridHeight, res.cells);

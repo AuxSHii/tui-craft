@@ -3,6 +3,7 @@ import {
   createBlankFreeformScene,
   createMinimalMonitorScene,
   createMinimalPlayerScene,
+  createNotesAppScene,
   type FreeformElement,
   type FreeformKind,
   type FreeformScene,
@@ -11,7 +12,7 @@ import { produce } from 'immer';
 import { create } from 'zustand';
 
 export type EditorTool = 'select' | FreeformKind;
-export type FreeformTemplateId = 'blank' | 'minimal-player' | 'minimal-monitor';
+export type FreeformTemplateId = 'blank' | 'minimal-player' | 'minimal-monitor' | 'notes-app';
 
 const MAX_HISTORY = 80;
 
@@ -112,6 +113,64 @@ export function createElementAt(kind: FreeformKind, x: number, y: number): Freef
         highlightSymbol: '▸ ',
         selectedIndex: 0,
         items: ['First item', 'Second item', 'Third item'],
+      };
+    case 'table':
+      return {
+        id,
+        kind: 'table',
+        x,
+        y,
+        width: 48,
+        height: 7,
+        fg: '#d49a9a',
+        border: 'none',
+        align: 'left',
+        variant: 'lined',
+        columns: ['Name', 'Status', 'CPU'],
+        rows: ['api-1 | running | 14%', 'worker | idle | 2%', 'cache | running | 5%'],
+        selectedIndex: 0,
+      };
+    case 'tabs':
+      return {
+        id,
+        kind: 'tabs',
+        x,
+        y,
+        width: 36,
+        height: 1,
+        fg: '#d49a9a',
+        border: 'none',
+        align: 'left',
+        variant: 'underline',
+        items: ['Home', 'Logs', 'Config'],
+        activeIndex: 0,
+      };
+    case 'input':
+      return {
+        id,
+        kind: 'input',
+        x,
+        y,
+        width: 28,
+        height: 3,
+        fg: '#aa5e7a',
+        border: 'rounded',
+        align: 'left',
+        placeholder: 'Search…',
+      };
+    case 'badge':
+      return {
+        id,
+        kind: 'badge',
+        x,
+        y,
+        width: 12,
+        height: 1,
+        fg: '#f2dace',
+        bg: '#7c0e44',
+        border: 'none',
+        align: 'center',
+        text: '● LIVE',
       };
     case 'sparkline':
       return {
@@ -215,7 +274,9 @@ export const useFreeformStore = create<FreeformStore>((set, get) => ({
         ? createBlankFreeformScene()
         : id === 'minimal-monitor'
           ? createMinimalMonitorScene()
-          : createMinimalPlayerScene();
+          : id === 'notes-app'
+            ? createNotesAppScene()
+            : createMinimalPlayerScene();
     set((s) => ({
       past: pushPast(s.past, prev),
       future: [],

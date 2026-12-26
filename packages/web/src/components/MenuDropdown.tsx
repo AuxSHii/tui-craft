@@ -91,7 +91,10 @@ export const MenuDropdown: React.FC = () => {
               <span>Template: Minimal Player</span>
             </button>
             <button type="button" onClick={() => loadTemplate('minimal-monitor')} className="menu-item">
-              <span>Template: Minimal Monitor</span>
+              <span>Template: System Monitor</span>
+            </button>
+            <button type="button" onClick={() => loadTemplate('notes-app')} className="menu-item">
+              <span>Template: Notes Workspace</span>
             </button>
 
             <div className="h-px bg-hair my-1" />

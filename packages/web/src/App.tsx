@@ -65,6 +65,10 @@ export const App: React.FC = () => {
       else if (k === 'a') setTool('banner');
       else if (k === 's') setTool('slider');
       else if (k === 'm') setTool('list');
+      else if (k === 'g') setTool('table');
+      else if (k === 'k') setTool('tabs');
+      else if (k === 'f') setTool('input');
+      else if (k === 'p') setTool('badge');
       else if (k === 'c') setTool('sparkline');
       else if (k === 'i') setTool('image');
       else if (e.key === 'Delete' || e.key === 'Backspace') {

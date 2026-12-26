@@ -125,15 +125,26 @@ export const FloatingInspector: React.FC = () => {
           <div className="grid grid-cols-3 gap-1">
             {([
               { id: 'monoline', label: 'Line' },
+              { id: 'double', label: 'Double' },
+              { id: 'block', label: 'Solid' },
+              { id: 'minimal', label: 'Spaced' },
               { id: 'braille', label: 'Braille' },
-              { id: 'half_block', label: 'Block' },
+              { id: 'half_block', label: 'Pixel' },
             ] as Array<{ id: BannerStyle; label: string }>).map((b) => (
               <button
                 key={b.id}
                 type="button"
                 data-active={(el.bannerStyle ?? 'monoline') === b.id}
-                onClick={() => updateElement(el.id, { bannerStyle: b.id, cells: [] })}
-                className="prop-btn"
+                onClick={() => {
+                  const isRaster = b.id === 'braille' || b.id === 'half_block';
+                  updateElement(el.id, {
+                    bannerStyle: b.id,
+                    cells: [],
+                    height: isRaster ? Math.max(el.height, 6) : Math.max(3, el.height),
+                    width: isRaster ? Math.max(el.width, 40) : el.width,
+                  });
+                }}
+                className="prop-btn text-[10.5px]"
               >
                 {b.label}
               </button>
@@ -142,16 +153,30 @@ export const FloatingInspector: React.FC = () => {
           {(el.bannerStyle === 'braille' || el.bannerStyle === 'half_block') && (
             <>
               <select
-                value={el.fontFamily ?? 'Pacifico'}
+                value={el.fontFamily ?? 'Syne'}
                 onChange={(e) => updateElement(el.id, { fontFamily: e.target.value, cells: [] })}
                 className="prop-input w-full"
               >
                 {CURATED_FONTS.map((f) => (
                   <option key={f.family} value={f.family} className="bg-[#120f12]">
-                    {f.label}
+                    {f.label} ({f.category})
                   </option>
                 ))}
               </select>
+              <label className="space-y-1 block">
+                <div className="flex justify-between text-[10.5px] text-[#9e8588]">
+                  <span>Crispness</span>
+                  <span className="font-mono">{el.threshold ?? 135}</span>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={220}
+                  value={el.threshold ?? 135}
+                  onChange={(e) => updateElement(el.id, { threshold: Number(e.target.value), cells: [] })}
+                  className="w-full accent-[#aa5e7a]"
+                />
+              </label>
               <label className="space-y-1 block">
                 <span className="text-[10.5px] text-[#9e8588] block">Gradient end</span>
                 <div className="flex items-center gap-1.5">
@@ -344,8 +369,98 @@ export const FloatingInspector: React.FC = () => {
         </div>
       )}
 
+      {el.kind === 'badge' && (
+        <div className="space-y-2 pt-2 border-t border-hair">
+          <input
+            type="text"
+            value={el.text ?? ''}
+            onChange={(e) => updateElement(el.id, { text: e.target.value })}
+            placeholder="● LIVE"
+            className="prop-input w-full"
+          />
+        </div>
+      )}
+
+      {el.kind === 'input' && (
+        <div className="space-y-2 pt-2 border-t border-hair">
+          <input
+            type="text"
+            value={el.placeholder ?? ''}
+            onChange={(e) => updateElement(el.id, { placeholder: e.target.value })}
+            placeholder="Placeholder…"
+            className="prop-input w-full"
+          />
+        </div>
+      )}
+
+      {el.kind === 'tabs' && (
+        <div className="space-y-2 pt-2 border-t border-hair">
+          <input
+            type="text"
+            value={(el.items ?? []).join(', ')}
+            onChange={(e) =>
+              updateElement(el.id, {
+                items: e.target.value
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+            placeholder="Home, Logs, Config"
+            className="prop-input w-full"
+          />
+          <div className="grid grid-cols-3 gap-1">
+            {(['underline', 'pill', 'bracket'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                data-active={(el.variant ?? 'underline') === v}
+                onClick={() => updateElement(el.id, { variant: v })}
+                className="prop-btn capitalize text-[10.5px]"
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {el.kind === 'table' && (
+        <div className="space-y-2 pt-2 border-t border-hair">
+          <label className="space-y-1 block">
+            <span className="text-[10.5px] text-[#9e8588] block">Columns</span>
+            <input
+              type="text"
+              value={(el.columns ?? []).join(', ')}
+              onChange={(e) =>
+                updateElement(el.id, {
+                  columns: e.target.value
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              className="prop-input w-full text-[11px]"
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span className="text-[10.5px] text-[#9e8588] block">Rows (use |)</span>
+            <textarea
+              rows={3}
+              value={(el.rows ?? []).join('\n')}
+              onChange={(e) =>
+                updateElement(el.id, {
+                  rows: e.target.value.split('\n').filter((r) => r.length > 0),
+                })
+              }
+              className="prop-input w-full h-auto py-1.5 font-mono text-[10.5px] leading-snug"
+            />
+          </label>
+        </div>
+      )}
+
       {/* Borders (for boxes / frames) */}
-      {(el.kind === 'box' || el.kind === 'list' || el.kind === 'sparkline') && (
+      {(el.kind === 'box' || el.kind === 'list' || el.kind === 'sparkline' || el.kind === 'table' || el.kind === 'input' || el.kind === 'badge') && (
         <div className="space-y-1.5 pt-2 border-t border-hair">
           <span className="text-[11px] text-[#9e8588] block">Border</span>
           <div className="grid grid-cols-5 gap-1">
