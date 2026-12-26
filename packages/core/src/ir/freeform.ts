@@ -12,6 +12,7 @@ export const FreeformKindSchema = z.enum([
   'tabs',
   'input',
   'badge',
+  'statusbar',
   'sparkline',
   'image',
 ]);
@@ -21,13 +22,25 @@ export const BannerStyleSchema = z.enum([
   'monoline',
   'double',
   'block',
+  'shadow',
   'minimal',
+  'kicker',
+  'underline',
+  'framed',
   'braille',
   'half_block',
 ]);
 export type BannerStyle = z.infer<typeof BannerStyleSchema>;
 
-export const SliderStyleSchema = z.enum(['dot', 'solid', 'shade', 'thin']);
+export const SliderStyleSchema = z.enum([
+  'dot',
+  'solid',
+  'shade',
+  'thin',
+  'segmented',
+  'brackets',
+  'eq',
+]);
 export type SliderStyle = z.infer<typeof SliderStyleSchema>;
 
 export const FreeformElementSchema = z.object({

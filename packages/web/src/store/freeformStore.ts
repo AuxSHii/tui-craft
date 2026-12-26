@@ -170,7 +170,23 @@ export function createElementAt(kind: FreeformKind, x: number, y: number): Freef
         bg: '#7c0e44',
         border: 'none',
         align: 'center',
-        text: '● LIVE',
+        variant: 'solid',
+        text: 'LIVE',
+      };
+    case 'statusbar':
+      return {
+        id,
+        kind: 'statusbar',
+        x: 1,
+        y: Math.max(0, y),
+        width: 86,
+        height: 1,
+        fg: '#aa5e7a',
+        border: 'none',
+        align: 'left',
+        variant: 'powerline',
+        text: 'NORMAL',
+        items: ['j/k Move', '/ Search', '? Help', 'q Quit'],
       };
     case 'sparkline':
       return {

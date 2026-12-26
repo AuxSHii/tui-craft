@@ -69,6 +69,7 @@ export const App: React.FC = () => {
       else if (k === 'k') setTool('tabs');
       else if (k === 'f') setTool('input');
       else if (k === 'p') setTool('badge');
+      else if (k === 'u') setTool('statusbar');
       else if (k === 'c') setTool('sparkline');
       else if (k === 'i') setTool('image');
       else if (e.key === 'Delete' || e.key === 'Backspace') {

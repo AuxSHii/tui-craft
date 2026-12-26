@@ -120,6 +120,17 @@ const TOOLS: Array<{ id: EditorTool; label: string; key: string; icon: React.Rea
     ),
   },
   {
+    id: 'statusbar',
+    label: 'Status bar',
+    key: 'U',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <rect x="3" y="15" width="18" height="4" rx="1" />
+        <path d="M3 15h6v4H3z" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
     id: 'sparkline',
     label: 'Sparkline',
     key: 'C',

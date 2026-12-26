@@ -140,6 +140,31 @@ export function renderStyledBanner(text: string, style: BannerStyle): string[] {
   if (style === 'minimal') {
     return [upper.split('').join('  ')];
   }
+  if (style === 'kicker') {
+    return [`// ${upper}`];
+  }
+  if (style === 'underline') {
+    const spaced = upper.split('').join(' ');
+    return [spaced, '─'.repeat(Math.max(4, spaced.length))];
+  }
+  if (style === 'framed') {
+    const label = ` ${upper} `;
+    const line = '─'.repeat(label.length + 2);
+    return [`╭${line}╮`, `│ ${label} │`, `╰${line}╯`];
+  }
+  if (style === 'shadow') {
+    const table = BLOCK_BOLD;
+    const rows: [string, string, string] = ['', '', ''];
+    for (let i = 0; i < upper.length; i++) {
+      const ch = upper[i]!;
+      const glyph = table[ch] ?? ['█▀█', '█▀█', '▀▀▀'];
+      const sep = i > 0 ? ' ' : '';
+      rows[0] += sep + glyph[0].replace(/ /g, '░');
+      rows[1] += sep + glyph[1].replace(/ /g, '░');
+      rows[2] += sep + glyph[2].replace(/ /g, '░');
+    }
+    return rows;
+  }
 
   const table =
     style === 'double'
