@@ -21,6 +21,10 @@
     "./buffer": {
       "types": "./dist/buffer/index.d.ts",
       "import": "./dist/buffer/index.js"
+    },
+    "./widgets": {
+      "types": "./dist/widgets/index.d.ts",
+      "import": "./dist/widgets/index.js"
     }
   },
   "scripts": {

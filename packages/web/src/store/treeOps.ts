@@ -84,9 +84,22 @@ export function createWidgetPreset(kind: WidgetKind): WidgetNode {
         title: 'Art',
         titleAlign: 'left',
         border: 'rounded',
-        fg: '#60a5fa',
+        fg: '#f2dace',
         focusable: false,
-        props: { source: 'text', renderMode: 'braille', text: 'tuicraft', subtitle: 'Display typography' },
+        props: {
+          source: 'text',
+          renderMode: 'braille',
+          text: 'tuicraft',
+          fontFamily: 'Pacifico',
+          fontWeight: 700,
+          italic: false,
+          fgColor: '#f2dace',
+          gradientEndColor: '#aa5e7a',
+          threshold: 110,
+          gridWidth: 0,
+          gridHeight: 0,
+          cells: [],
+        },
       };
     case 'list':
       return {

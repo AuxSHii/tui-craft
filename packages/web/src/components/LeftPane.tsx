@@ -1,28 +1,23 @@
-import type { Alignment, BorderStyle, Constraint, ModalAnchor, WidgetKind } from '@tuicraft/core';
-import React, { useRef } from 'react';
+import {
+  WIDGET_VARIANTS,
+  type Alignment,
+  type BorderStyle,
+  type Constraint,
+  type ModalAnchor,
+  type StateFieldType,
+  type WidgetKind,
+} from '@tuicraft/core';
+import React, { useRef, useState } from 'react';
+import { CURATED_FONTS } from '../raster/rasterize';
 import { useSceneStore, type ActiveTool } from '../store/sceneStore';
 import { THEME_LIST } from '../store/themes';
 import { locateNode } from '../store/treeOps';
 
 const BORDER_OPTIONS: BorderStyle[] = ['none', 'single', 'rounded', 'double', 'ascii'];
 const CONSTRAINT_KINDS: Constraint['kind'][] = ['length', 'percentage', 'min', 'max', 'fill'];
+const PALETTE_SWATCHES = ['#f2dace', '#d49a9a', '#aa5e7a', '#7c0e44', '#7aa2f7', '#fabd2f'] as const;
 
-const PALETTE_SWATCHES = [
-  '#f2dace',
-  '#d49a9a',
-  '#aa5e7a',
-  '#7c0e44',
-  '#7aa2f7',
-  '#fabd2f',
-] as const;
-
-interface ToolDef {
-  id: ActiveTool;
-  label: string;
-  glyph: string;
-}
-
-const TOOL_LIST: ToolDef[] = [
+const TOOL_LIST: Array<{ id: ActiveTool; label: string; glyph: string }> = [
   { id: 'select', label: 'Select', glyph: '↖' },
   { id: 'text', label: 'Text', glyph: 'T' },
   { id: 'block', label: 'Box', glyph: '□' },
@@ -35,8 +30,24 @@ const TOOL_LIST: ToolDef[] = [
   { id: 'statusbar', label: 'Status', glyph: '▁' },
 ];
 
+const DEFAULT_BIND_TYPE: Partial<Record<WidgetKind, StateFieldType>> = {
+  text: 'string',
+  list: 'string[]',
+  table: 'string[]',
+  gauge: 'number',
+  sparkline: 'number[]',
+  tabs: 'number',
+  statusbar: 'string',
+};
+
 export const LeftPane: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const artFileRef = useRef<HTMLInputElement>(null);
+
+  const [showKeys, setShowKeys] = useState(false);
+  const [newKey, setNewKey] = useState('');
+  const [newAction, setNewAction] = useState('');
+  const [newBindName, setNewBindName] = useState('');
 
   const scene = useSceneStore((s) => s.scene);
   const activeTool = useSceneStore((s) => s.activeTool);
@@ -53,6 +64,9 @@ export const LeftPane: React.FC = () => {
   const toggleModalPreview = useSceneStore((s) => s.toggleModalPreview);
   const updateModal = useSceneStore((s) => s.updateModal);
   const setTheme = useSceneStore((s) => s.setTheme);
+  const setStateField = useSceneStore((s) => s.setStateField);
+  const addKeyBinding = useSceneStore((s) => s.addKeyBinding);
+  const removeKeyBinding = useSceneStore((s) => s.removeKeyBinding);
   const importSceneJson = useSceneStore((s) => s.importSceneJson);
   const showToast = useSceneStore((s) => s.showToast);
 
@@ -67,6 +81,288 @@ export const LeftPane: React.FC = () => {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleArtImageUpload = (widgetId: string, e: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateWidget(widgetId, { props: { source: 'image', imageDataUrl: reader.result } });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const renderRasterArtControls = (widgetId: string, props: Record<string, unknown>, fallbackFg: string) => {
+    const source = props['source'] === 'image' ? 'image' : 'text';
+    const renderMode = props['renderMode'] === 'half_block' ? 'half_block' : 'braille';
+    const textVal = typeof props['text'] === 'string' ? props['text'] : 'tuicraft';
+    const fontFamily = typeof props['fontFamily'] === 'string' ? props['fontFamily'] : 'Pacifico';
+    const fgColor = typeof props['fgColor'] === 'string' ? props['fgColor'] : fallbackFg;
+    const gradientEnd = typeof props['gradientEndColor'] === 'string' ? props['gradientEndColor'] : '';
+    const threshold = typeof props['threshold'] === 'number' ? props['threshold'] : 110;
+
+    return (
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            data-active={source === 'text'}
+            onClick={() => updateWidget(widgetId, { props: { source: 'text' } })}
+            className="seg-btn"
+          >
+            Text
+          </button>
+          <button
+            type="button"
+            data-active={source === 'image'}
+            onClick={() => updateWidget(widgetId, { props: { source: 'image' } })}
+            className="seg-btn"
+          >
+            Image
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            data-active={renderMode === 'braille'}
+            onClick={() => updateWidget(widgetId, { props: { renderMode: 'braille' } })}
+            className="seg-btn font-mono text-[11px]"
+          >
+            Braille ⣿
+          </button>
+          <button
+            type="button"
+            data-active={renderMode === 'half_block'}
+            onClick={() => updateWidget(widgetId, { props: { renderMode: 'half_block' } })}
+            className="seg-btn font-mono text-[11px]"
+          >
+            Half-Block ▀
+          </button>
+        </div>
+
+        {source === 'text' ? (
+          <>
+            <input
+              type="text"
+              aria-label="Banner art text"
+              value={textVal}
+              onChange={(e) => updateWidget(widgetId, { props: { text: e.target.value } })}
+              placeholder="Poster text…"
+              className="studio-input w-full"
+            />
+            <label className="space-y-1 block">
+              <span className="text-[10.5px] text-muted block">Font</span>
+              <select
+                value={fontFamily}
+                onChange={(e) => updateWidget(widgetId, { props: { fontFamily: e.target.value } })}
+                className="studio-input w-full"
+                style={{ fontFamily: `"${fontFamily}", sans-serif` }}
+              >
+                {CURATED_FONTS.map((f) => (
+                  <option
+                    key={f.family}
+                    value={f.family}
+                    style={{ fontFamily: `"${f.family}", sans-serif` }}
+                    className="bg-pane text-cream"
+                  >
+                    {f.label} ({f.category})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="text-[10.5px] text-muted block">Start color</span>
+                <label className="studio-input flex items-center gap-1.5 px-2 cursor-pointer">
+                  <input
+                    type="color"
+                    value={/^#[0-9a-f]{6}$/i.test(fgColor) ? fgColor : '#f2dace'}
+                    onChange={(e) => updateWidget(widgetId, { props: { fgColor: e.target.value } })}
+                    className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                  />
+                  <span className="font-mono text-[10px] truncate">{fgColor}</span>
+                </label>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10.5px] text-muted block">Gradient end</span>
+                <div className="flex items-center gap-1">
+                  <label className="studio-input flex-1 flex items-center gap-1.5 px-2 cursor-pointer min-w-0">
+                    <input
+                      type="color"
+                      value={/^#[0-9a-f]{6}$/i.test(gradientEnd) ? gradientEnd : '#aa5e7a'}
+                      onChange={(e) => updateWidget(widgetId, { props: { gradientEndColor: e.target.value } })}
+                      className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                    />
+                    <span className="font-mono text-[10px] truncate">{gradientEnd || 'none'}</span>
+                  </label>
+                  {gradientEnd && (
+                    <button
+                      type="button"
+                      title="Clear gradient"
+                      onClick={() => updateWidget(widgetId, { props: { gradientEndColor: '' } })}
+                      className="text-muted hover:text-cream text-xs px-1"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </label>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-2">
+            <input
+              ref={artFileRef}
+              type="file"
+              accept="image/png,image/svg+xml,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => handleArtImageUpload(widgetId, e)}
+            />
+            <button
+              type="button"
+              onClick={() => artFileRef.current?.click()}
+              className="seg-btn w-full"
+            >
+              Upload PNG / SVG
+            </button>
+          </div>
+        )}
+
+        <label className="space-y-1 block">
+          <div className="flex items-center justify-between text-[10.5px] text-muted">
+            <span>Threshold</span>
+            <span className="font-mono tabular-nums">{threshold}</span>
+          </div>
+          <input
+            type="range"
+            min={20}
+            max={235}
+            value={threshold}
+            onChange={(e) => updateWidget(widgetId, { props: { threshold: Number(e.target.value) } })}
+            className="w-full accent-[#aa5e7a]"
+          />
+        </label>
+      </div>
+    );
+  };
+
+  const renderStateBinding = (widgetId: string, kind: WidgetKind, currentBind: string | undefined) => {
+    const expectedType = DEFAULT_BIND_TYPE[kind];
+    if (!expectedType) return null;
+
+    const boundField = currentBind ? scene.state[currentBind] : undefined;
+    const compatibleKeys = Object.entries(scene.state)
+      .filter(([, f]) => f.type === expectedType || (kind === 'tabs' && f.type === 'string[]'))
+      .map(([k]) => k);
+
+    const createAndBind = (): void => {
+      const name = newBindName.trim().replace(/[^a-zA-Z0-9_]/g, '');
+      if (!name) return;
+      const defaultMock =
+        expectedType === 'number'
+          ? 50
+          : expectedType === 'boolean'
+            ? false
+            : expectedType === 'string[]'
+              ? ['First item', 'Second item', 'Third item']
+              : expectedType === 'number[]'
+                ? [20, 45, 70, 55, 85]
+                : 'LIVE';
+      setStateField(name, { type: expectedType, mock: defaultMock } as Parameters<typeof setStateField>[1]);
+      updateWidget(widgetId, { bind: name });
+      setNewBindName('');
+    };
+
+    return (
+      <div className="pt-3 border-t border-hair space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[10.5px] font-medium text-muted">Data binding</span>
+          <span className="text-[10px] font-mono text-blush">
+            {currentBind ? 'dynamic' : 'static'}
+          </span>
+        </div>
+
+        <select
+          aria-label="State field binding"
+          value={currentBind ?? ''}
+          onChange={(e) => updateWidget(widgetId, { bind: e.target.value || undefined })}
+          className="studio-input w-full"
+        >
+          <option value="" className="bg-pane">Static (hardcoded)</option>
+          {compatibleKeys.map((k) => (
+            <option key={k} value={k} className="bg-pane font-mono">
+              state.{k} ({scene.state[k]!.type})
+            </option>
+          ))}
+        </select>
+
+        {!currentBind && (
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              value={newBindName}
+              onChange={(e) => setNewBindName(e.target.value)}
+              placeholder={`New ${expectedType} field…`}
+              className="studio-input flex-1 min-w-0 font-mono text-[11px]"
+            />
+            <button type="button" onClick={createAndBind} className="seg-btn px-2.5">
+              Bind
+            </button>
+          </div>
+        )}
+
+        {currentBind && boundField && (
+          <label className="space-y-1 block">
+            <span className="text-[10px] text-muted block">Mock preview value</span>
+            {boundField.type === 'number' ? (
+              <input
+                type="number"
+                value={boundField.mock}
+                onChange={(e) => setStateField(currentBind, { ...boundField, mock: Number(e.target.value) })}
+                className="studio-input w-full font-mono"
+              />
+            ) : boundField.type === 'string' ? (
+              <input
+                type="text"
+                value={boundField.mock}
+                onChange={(e) => setStateField(currentBind, { ...boundField, mock: e.target.value })}
+                className="studio-input w-full"
+              />
+            ) : boundField.type === 'string[]' ? (
+              <textarea
+                rows={3}
+                value={boundField.mock.join('\n')}
+                onChange={(e) =>
+                  setStateField(currentBind, {
+                    ...boundField,
+                    mock: e.target.value.split('\n').filter((l) => l.length > 0),
+                  })
+                }
+                className="studio-input w-full h-auto py-1.5 font-mono text-[11px] leading-snug"
+              />
+            ) : boundField.type === 'number[]' ? (
+              <input
+                type="text"
+                value={boundField.mock.join(', ')}
+                onChange={(e) => {
+                  const nums = e.target.value
+                    .split(',')
+                    .map((s) => Number(s.trim()))
+                    .filter((n) => Number.isFinite(n));
+                  setStateField(currentBind, { ...boundField, mock: nums });
+                }}
+                className="studio-input w-full font-mono text-[11px]"
+              />
+            ) : null}
+          </label>
+        )}
+      </div>
+    );
   };
 
   const renderSelectionInspector = () => {
@@ -167,11 +463,7 @@ export const LeftPane: React.FC = () => {
             </span>
             <span className="font-mono text-[10px] text-muted">{split.children.length} slots</span>
           </div>
-          <button
-            type="button"
-            onClick={() => flipSplitDirection(split.id)}
-            className="seg-btn w-full"
-          >
+          <button type="button" onClick={() => flipSplitDirection(split.id)} className="seg-btn w-full">
             Flip to {split.direction === 'horizontal' ? 'rows' : 'columns'}
           </button>
         </div>
@@ -180,12 +472,9 @@ export const LeftPane: React.FC = () => {
 
     const w = loc.node;
     const parentConstraint = loc.parentSplit ? loc.parentSplit.constraints[loc.childIndex] : undefined;
-    const contentVal =
-      typeof w.props['content'] === 'string'
-        ? w.props['content']
-        : typeof w.props['text'] === 'string'
-          ? w.props['text']
-          : '';
+    const variants = WIDGET_VARIANTS[w.kind];
+    const currentVariant = typeof w.props['variant'] === 'string' ? w.props['variant'] : variants?.[0]?.id;
+    const contentVal = typeof w.props['content'] === 'string' ? w.props['content'] : '';
     const isBold = w.bold === true || w.props['bold'] === true;
     const isItalic = w.props['italic'] === true;
     const isUnderline = w.props['underline'] === true;
@@ -209,19 +498,36 @@ export const LeftPane: React.FC = () => {
           )}
         </div>
 
-        {(w.kind === 'text' || w.kind === 'raster_art' || w.kind === 'block') && (
+        {/* Style variants (e.g., Status Bar: Powerline / Chips / Split / Classic Vim) */}
+        {variants && variants.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="text-[10.5px] text-muted block">Style</span>
+            <div className="grid grid-cols-2 gap-1">
+              {variants.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-active={currentVariant === v.id}
+                  onClick={() => updateWidget(w.id, { props: { variant: v.id } })}
+                  className="seg-btn text-[11px] truncate px-1.5"
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* RasterArt studio (fonts, gradients, half-block/braille, image upload) */}
+        {w.kind === 'raster_art' && renderRasterArtControls(w.id, w.props, w.fg ?? '#f2dace')}
+
+        {(w.kind === 'text' || w.kind === 'block') && (
           <div className="space-y-2">
             <input
               type="text"
               aria-label="Text content"
               value={contentVal}
-              onChange={(e) => {
-                if (w.kind === 'raster_art') {
-                  updateWidget(w.id, { props: { text: e.target.value } });
-                } else {
-                  updateWidget(w.id, { props: { content: e.target.value } });
-                }
-              }}
+              onChange={(e) => updateWidget(w.id, { props: { content: e.target.value } })}
               placeholder="Write text…"
               className="studio-input w-full"
             />
@@ -268,27 +574,28 @@ export const LeftPane: React.FC = () => {
           </div>
         )}
 
-        {/* Color palette swatches */}
-        <div className="space-y-1.5">
-          <span className="text-[10.5px] text-muted block">Color</span>
-          <div className="grid grid-cols-6 gap-1.5">
-            {PALETTE_SWATCHES.map((hex) => {
-              const active = w.fg?.toLowerCase() === hex.toLowerCase();
-              return (
-                <button
-                  key={hex}
-                  type="button"
-                  aria-label={`Color ${hex}`}
-                  onClick={() => updateWidget(w.id, { fg: hex })}
-                  style={{ backgroundColor: hex }}
-                  className={`h-6 rounded-md border transition-transform hover:scale-105 ${
-                    active ? 'border-white ring-1 ring-blush' : 'border-white/15'
-                  }`}
-                />
-              );
-            })}
+        {w.kind !== 'raster_art' && (
+          <div className="space-y-1.5">
+            <span className="text-[10.5px] text-muted block">Color</span>
+            <div className="grid grid-cols-6 gap-1.5">
+              {PALETTE_SWATCHES.map((hex) => {
+                const active = w.fg?.toLowerCase() === hex.toLowerCase();
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={`Color ${hex}`}
+                    onClick={() => updateWidget(w.id, { fg: hex })}
+                    style={{ backgroundColor: hex }}
+                    className={`h-6 rounded-md border transition-transform hover:scale-105 ${
+                      active ? 'border-white ring-1 ring-blush' : 'border-white/15'
+                    }`}
+                  />
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1">
@@ -309,7 +616,7 @@ export const LeftPane: React.FC = () => {
               className="studio-input w-full"
             >
               {BORDER_OPTIONS.map((b) => (
-                <option key={b} value={b}>
+                <option key={b} value={b} className="bg-pane">
                   {b}
                 </option>
               ))}
@@ -332,7 +639,7 @@ export const LeftPane: React.FC = () => {
                 className="studio-input w-full"
               >
                 {CONSTRAINT_KINDS.map((k) => (
-                  <option key={k} value={k}>
+                  <option key={k} value={k} className="bg-pane">
                     {k}
                   </option>
                 ))}
@@ -363,15 +670,26 @@ export const LeftPane: React.FC = () => {
             </label>
           </div>
         )}
+
+        <label className="flex items-center justify-between text-[11.5px] text-muted cursor-pointer">
+          <span>Focusable with Tab</span>
+          <input
+            type="checkbox"
+            checked={w.focusable}
+            onChange={(e) => updateWidget(w.id, { focusable: e.target.checked })}
+            className="accent-[#7c0e44] w-3.5 h-3.5 cursor-pointer"
+          />
+        </label>
+
+        {renderStateBinding(w.id, w.kind, w.bind)}
       </div>
     );
   };
 
   return (
-    <aside className="w-[244px] shrink-0 bg-pane border-r border-hair flex flex-col overflow-hidden select-none">
-      {/* Scrollable core: Tools + Contextual Inspector */}
+    <aside className="w-[260px] shrink-0 bg-pane border-r border-hair flex flex-col overflow-hidden select-none">
       <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
-        {/* Excalidraw-style Tool Grid */}
+        {/* Tool chips */}
         <div className="space-y-2">
           <div className="flex items-center justify-between px-0.5">
             <span className="text-[11px] font-medium text-muted">Tools</span>
@@ -445,13 +763,76 @@ export const LeftPane: React.FC = () => {
           )}
         </div>
 
-        {/* Contextual Properties — zero duplicate panels! */}
-        <div className="pt-4 border-t border-hair">
-          {renderSelectionInspector()}
+        <div className="pt-4 border-t border-hair">{renderSelectionInspector()}</div>
+
+        {/* Collapsible Keybindings manager */}
+        <div className="pt-3 border-t border-hair space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowKeys((v) => !v)}
+            className="w-full flex items-center justify-between text-[11px] font-medium text-muted hover:text-cream"
+          >
+            <span>Keybindings ({scene.keybindings.length})</span>
+            <span>{showKeys ? '−' : '+'}</span>
+          </button>
+          {showKeys && (
+            <div className="space-y-1.5">
+              {scene.keybindings.map((kb, idx) => (
+                <div
+                  key={`${kb.key}-${kb.action}-${idx}`}
+                  className="flex items-center justify-between gap-2 bg-control/60 rounded-md px-2 py-1 text-[11px]"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="keycap shrink-0">{kb.key}</span>
+                    <span className="truncate text-cream/90">{kb.action}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeKeyBinding(idx)}
+                    className="text-muted hover:text-cream"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-1">
+                <input
+                  type="text"
+                  value={newKey}
+                  onChange={(e) => setNewKey(e.target.value)}
+                  placeholder="Key"
+                  className="studio-input w-12 font-mono text-[11px] px-1.5"
+                />
+                <input
+                  type="text"
+                  value={newAction}
+                  onChange={(e) => setNewAction(e.target.value)}
+                  placeholder="Action"
+                  className="studio-input flex-1 min-w-0 text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newKey.trim() || !newAction.trim()) return;
+                    addKeyBinding({
+                      key: newKey.trim(),
+                      action: newAction.trim(),
+                      description: newAction.trim(),
+                    });
+                    setNewKey('');
+                    setNewAction('');
+                  }}
+                  className="seg-btn px-2"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Quiet bottom bar: Theme dots + Import */}
+      {/* Footer: theme dots + Import */}
       <div className="p-3 border-t border-hair flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5" aria-label="Canvas theme">
           {THEME_LIST.map((t) => {

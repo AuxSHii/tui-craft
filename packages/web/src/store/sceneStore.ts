@@ -1,8 +1,10 @@
 import type {
   Constraint,
+  KeyBinding,
   ModalAnchor,
   SceneDiagnostic,
   SplitDirection,
+  StateField,
   ThemeId,
   TuiScene,
   WidgetKind,
@@ -43,6 +45,7 @@ export interface WidgetPatch {
   borderColor?: string;
   bold?: boolean;
   focusable?: boolean;
+  bind?: string | undefined;
   kind?: WidgetNode['kind'];
   props?: Record<string, unknown>;
 }
@@ -87,6 +90,11 @@ export interface SceneStore {
   nudgeSelectedConstraint: (delta: number) => void;
   flipSplitDirection: (splitId: string) => void;
   updateWidget: (id: string, patch: WidgetPatch) => void;
+  bakeRasterCells: (id: string, gridWidth: number, gridHeight: number, cells: Array<{ char: string; fg: string; bg?: string }>) => void;
+  setStateField: (key: string, field: StateField) => void;
+  removeStateField: (key: string) => void;
+  addKeyBinding: (binding: KeyBinding) => void;
+  removeKeyBinding: (index: number) => void;
   addModal: () => void;
   toggleModalPreview: (modalId: string | null) => void;
   updateModal: (
@@ -306,8 +314,71 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       if (patch.borderColor !== undefined) widget.borderColor = patch.borderColor;
       if (patch.bold !== undefined) widget.bold = patch.bold;
       if (patch.focusable !== undefined) widget.focusable = patch.focusable;
+      if ('bind' in patch) widget.bind = patch.bind;
       if (patch.kind !== undefined) widget.kind = patch.kind;
       if (patch.props !== undefined) widget.props = { ...widget.props, ...patch.props };
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  bakeRasterCells: (id, gridWidth, gridHeight, cells) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      const widget = findWidgetInScene(draft, id);
+      if (!widget || widget.kind !== 'raster_art') return;
+      widget.props['gridWidth'] = gridWidth;
+      widget.props['gridHeight'] = gridHeight;
+      widget.props['cells'] = cells;
+    });
+    set({ scene: next });
+  },
+
+  setStateField: (key, field) => {
+    const clean = key.trim();
+    if (!clean) return;
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      draft.state[clean] = field;
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  removeStateField: (key) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      delete draft.state[key];
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  addKeyBinding: (binding) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      draft.keybindings.push(binding);
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  removeKeyBinding: (index) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      draft.keybindings.splice(index, 1);
     });
     set((s) => ({
       past: pushPast(s.past, prev),

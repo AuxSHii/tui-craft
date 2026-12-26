@@ -1,6 +1,12 @@
-import { isBoxDrawingChar, type LayoutDivider, type Rect, type WidgetKind } from '@tuicraft/core';
+import {
+  isBoxDrawingChar,
+  renderSceneToBuffer,
+  type LayoutDivider,
+  type Rect,
+  type WidgetKind,
+} from '@tuicraft/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { renderPreviewFrame } from '../store/previewRenderer';
+import { rasterizeArt } from '../raster/rasterize';
 import { useSceneStore } from '../store/sceneStore';
 import type { DropZone } from '../store/treeOps';
 import { drawBoxGlyph } from './canvasBox';
@@ -78,6 +84,7 @@ export const CanvasViewport: React.FC = () => {
   const commitSnapshot = useSceneStore((s) => s.commitSnapshot);
   const resizeDividerLive = useSceneStore((s) => s.resizeDividerLive);
   const insertWidget = useSceneStore((s) => s.insertWidget);
+  const bakeRasterCells = useSceneStore((s) => s.bakeRasterCells);
 
   const [hoveredDivider, setHoveredDivider] = useState<LayoutDivider | null>(null);
   const [hoverZone, setHoverZone] = useState<DropHover | null>(null);
@@ -91,9 +98,66 @@ export const CanvasViewport: React.FC = () => {
   }, [zoom]);
 
   const frame = useMemo(
-    () => renderPreviewFrame(scene, activeModalId),
+    () => renderSceneToBuffer(scene, { activeModalId }),
     [scene, activeModalId],
   );
+
+  // Auto-bake RasterArt cell grids whenever text/font/mode/image or live pane size changes
+  const lastRasterKeyRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    for (const entry of frame.layout.widgets) {
+      const w = entry.widget;
+      if (w.kind !== 'raster_art') continue;
+      const gw = entry.innerRect.width;
+      const gh = entry.innerRect.height;
+      if (gw < 2 || gh < 1) continue;
+
+      const source = w.props['source'] === 'image' ? 'image' : 'text';
+      const renderMode = w.props['renderMode'] === 'half_block' ? 'half_block' : 'braille';
+      const text = typeof w.props['text'] === 'string' ? w.props['text'] : 'tuicraft';
+      const fontFamily = typeof w.props['fontFamily'] === 'string' ? w.props['fontFamily'] : 'Pacifico';
+      const fontWeight = typeof w.props['fontWeight'] === 'number' ? w.props['fontWeight'] : 700;
+      const italic = w.props['italic'] === true;
+      const fgColor = typeof w.props['fgColor'] === 'string' ? w.props['fgColor'] : (w.fg ?? '#f2dace');
+      const gradientEndColor = typeof w.props['gradientEndColor'] === 'string' ? w.props['gradientEndColor'] : '';
+      const imageDataUrl = typeof w.props['imageDataUrl'] === 'string' ? w.props['imageDataUrl'] : '';
+      const threshold = typeof w.props['threshold'] === 'number' ? w.props['threshold'] : 110;
+
+      const key = `${source}|${renderMode}|${gw}x${gh}|${text}|${fontFamily}|${fontWeight}|${italic}|${fgColor}|${gradientEndColor}|${threshold}|${imageDataUrl.slice(0, 64)}:${imageDataUrl.length}`;
+      const alreadyBaked =
+        w.props['gridWidth'] === gw &&
+        w.props['gridHeight'] === gh &&
+        Array.isArray(w.props['cells']) &&
+        w.props['cells'].length === gw * gh;
+
+      if (alreadyBaked && lastRasterKeyRef.current.get(w.id) === key) continue;
+      if (lastRasterKeyRef.current.get(w.id) === key && alreadyBaked) continue;
+      lastRasterKeyRef.current.set(w.id, key);
+
+      void rasterizeArt({
+        source,
+        renderMode,
+        gridWidth: gw,
+        gridHeight: gh,
+        text,
+        fontFamily,
+        fontWeight,
+        italic,
+        fgColor,
+        gradientEndColor: gradientEndColor || undefined,
+        imageDataUrl: imageDataUrl || undefined,
+        threshold,
+      }).then((result) => {
+        if (!cancelled) {
+          bakeRasterCells(w.id, result.gridWidth, result.gridHeight, result.cells);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [frame.layout.widgets, bakeRasterCells]);
 
   const originX = showRulers ? RULER_LEFT : 0;
   const originY = showRulers ? RULER_TOP : 0;
