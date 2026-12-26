@@ -13,9 +13,31 @@ function goEscapeChar(ch: string): string {
   return ch;
 }
 
+function goPascal(raw: string): string {
+  const parts = raw.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  const joined = parts.map((p) => p[0]!.toUpperCase() + p.slice(1)).join('');
+  return joined || 'Clip';
+}
+
+function buildAnimationsGo(scene: FreeformScene): string {
+  const clips = scene.animations ?? [];
+  if (clips.length === 0) return '';
+  return (
+    clips
+      .map((clip) => {
+        const name = `Anim${goPascal(clip.id)}Frames`;
+        const fpsName = `Anim${goPascal(clip.id)}FPS`;
+        const frames = clip.frames.map((f) => JSON.stringify(f)).join(', ');
+        return `var ${name} = []string{${frames}}\nconst ${fpsName} = ${clip.fps}`;
+      })
+      .join('\n\n') + '\n\n'
+  );
+}
+
 function buildModuleCode(scene: FreeformScene): string {
   const buf = renderFreeformScene(scene);
   const [bgR, bgG, bgB] = hexToRgbTuple(scene.background);
+  const animationsBlock = buildAnimationsGo(scene);
 
   const cellEntries: string[] = [];
   for (let y = 0; y < buf.height; y++) {
@@ -45,7 +67,7 @@ import (
 const DesignWidth = ${scene.width}
 const DesignHeight = ${scene.height}
 
-type UiState struct {
+${animationsBlock}type UiState struct {
 	SelectedIndex int
 	ActiveTab     int
 	SliderValue   int

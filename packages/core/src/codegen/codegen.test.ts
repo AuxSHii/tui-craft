@@ -69,4 +69,19 @@ describe('codegen/ratatui & bubbletea', () => {
     expect(go).toContain(`Ch: '\\''`);
     expect(go).toContain(`Ch: '\\\\'`);
   });
+
+  it('exports animation clips as static frame arrays in both Rust and Go', () => {
+    const scene = createBlankFreeformScene();
+    scene.animations = [
+      { id: 'spinner', name: 'Spinner', fps: 8, frames: ['⠋', '⠙', '⠹'] },
+    ];
+
+    const rs = generateCode(scene, 'ratatui').moduleCode;
+    expect(rs).toContain('pub const ANIM_SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹"];');
+    expect(rs).toContain('pub const ANIM_SPINNER_FPS: u64 = 8;');
+
+    const go = generateCode(scene, 'bubbletea').moduleCode;
+    expect(go).toContain('var AnimSpinnerFrames = []string{"⠋", "⠙", "⠹"}');
+    expect(go).toContain('const AnimSpinnerFPS = 8');
+  });
 });

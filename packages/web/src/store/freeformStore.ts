@@ -4,6 +4,7 @@ import {
   createMinimalMonitorScene,
   createMinimalPlayerScene,
   createNotesAppScene,
+  type AnimationClip,
   type FreeformElement,
   type FreeformKind,
   type FreeformScene,
@@ -242,6 +243,7 @@ export interface FreeformStore {
   setSceneName: (name: string) => void;
   setCanvasSize: (width: number, height: number) => void;
   setCanvasBg: (bg: string) => void;
+  setAnimations: (clips: AnimationClip[]) => void;
   importJson: (raw: string) => boolean;
 
   addElementAt: (kind: FreeformKind, x: number, y: number) => string;
@@ -342,6 +344,15 @@ export const useFreeformStore = create<FreeformStore>((set, get) => ({
         draft.background = bg;
       }),
     }));
+  },
+
+  setAnimations: (clips) => {
+    const prev = get().scene;
+    set({
+      scene: produce(prev, (draft) => {
+        draft.animations = clips;
+      }),
+    });
   },
 
   importJson: (raw) => {

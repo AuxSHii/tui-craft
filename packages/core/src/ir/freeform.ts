@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AlignmentSchema, BorderStyleSchema, RasterCellSchema } from './schema.js';
+import { AlignmentSchema, AnimationClipSchema, BorderStyleSchema, RasterCellSchema } from './schema.js';
 
 export const FreeformKindSchema = z.enum([
   'box',
@@ -94,6 +94,7 @@ export const FreeformSceneSchema = z.object({
   height: z.number().int().min(10).max(80).default(28),
   background: z.string().default('#000000'),
   elements: z.array(FreeformElementSchema).default([]),
+  animations: z.array(AnimationClipSchema).optional(),
 });
 export type FreeformScene = z.infer<typeof FreeformSceneSchema>;
 

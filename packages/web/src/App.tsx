@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { AnimationStrip } from './components/AnimationStrip';
 import { CodeDrawer } from './components/CodeDrawer';
 import { FloatingInspector } from './components/FloatingInspector';
 import { FloatingToolbar } from './components/FloatingToolbar';
 import { FreeformCanvas } from './components/FreeformCanvas';
 import { MenuDropdown } from './components/MenuDropdown';
+import { TerminalTestModal } from './components/TerminalTestModal';
 import { useFreeformStore } from './store/freeformStore';
 
 export const App: React.FC = () => {
   const [codeOpen, setCodeOpen] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
+  const [animOpen, setAnimOpen] = useState(false);
   const zoom = useFreeformStore((s) => s.zoom);
   const canUndo = useFreeformStore((s) => s.past.length > 0);
   const canRedo = useFreeformStore((s) => s.future.length > 0);
@@ -98,10 +102,23 @@ export const App: React.FC = () => {
   return (
     <div className="h-screen w-screen bg-[#08080a] overflow-hidden relative text-cream">
       <FreeformCanvas />
-      <MenuDropdown onOpenCode={() => setCodeOpen(true)} />
+      <MenuDropdown onOpenCode={() => setCodeOpen(true)} onOpenTest={() => setTestOpen(true)} />
       <FloatingToolbar />
       <FloatingInspector />
+      <AnimationStrip open={animOpen} onClose={() => setAnimOpen(false)} />
+      <TerminalTestModal open={testOpen} onClose={() => setTestOpen(false)} />
       <CodeDrawer open={codeOpen} onClose={() => setCodeOpen(false)} />
+
+      {/* Minimal bottom-right Animation strip toggle */}
+      {!animOpen && (
+        <button
+          type="button"
+          onClick={() => setAnimOpen(true)}
+          className="float-panel fixed bottom-3.5 right-3.5 z-30 h-9 px-3.5 text-[12px] font-medium text-blush hover:text-cream select-none"
+        >
+          Animate
+        </button>
+      )}
 
       {/* Minimal bottom-left zoom & undo/redo strip (Excalidraw-inspired) */}
       <div className="fixed bottom-3.5 left-3.5 z-30 flex items-center gap-2 select-none">
