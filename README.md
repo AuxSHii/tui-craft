@@ -13,7 +13,7 @@ No accounts. No backend. Runs completely locally in your browser and from your t
 
 ## Why build this?
 
-Most terminal UIs are still built blind: tweak a layout constraint, compile, resize the window, notice something clipped, repeat. Visual builders usually make it worse by giving you a one-way export — the second you wire real logic into the generated file, you can never go back to the editor without losing your work.
+Most terminal UIs are still built blind: tweak a layout constraint, compile, resize the window, notice something clipped, repeat. Visual builders usually make it worse by giving you a one-way export - the second you wire real logic into the generated file, you can never go back to the editor without losing your work.
 
 `tuicraft` keeps the layout in a portable `.tui.json` file and compiles it into a single isolated module (`ui_generated.rs` or `ui_generated.go`). Your business logic stays in `main.rs` or `main.go`, so you can redesign the screen and re-export as many times as you want.
 
