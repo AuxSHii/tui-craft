@@ -156,7 +156,7 @@ export const CommandPalette: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 flex items-start justify-center pt-[16vh] px-4"
+      className="fixed inset-0 z-50 bg-[#0b0608]/70 flex items-start justify-center pt-[16vh] px-4"
       onMouseDown={() => setOpen(false)}
     >
       <div
@@ -164,9 +164,9 @@ export const CommandPalette: React.FC = () => {
         aria-modal="true"
         aria-label="Command palette"
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-xl bg-[#1e1e1e] border border-[#3e3e3e] shadow-[0_24px_80px_rgba(0,0,0,0.72)] overflow-hidden"
+        className="w-full max-w-lg rounded-xl bg-pane border border-rose/40 shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden"
       >
-        <div className="border-b border-[#333333] px-3.5 py-2.5 flex items-center gap-2">
+        <div className="border-b border-hair px-3.5 py-2.5 flex items-center gap-2">
           <input
             ref={inputRef}
             type="text"
@@ -206,7 +206,7 @@ export const CommandPalette: React.FC = () => {
                   onMouseEnter={() => setActiveIdx(idx)}
                   onClick={() => runItem(item)}
                   className={`w-full px-3 py-2 rounded-lg flex items-center justify-between text-xs transition-colors ${
-                    active ? 'bg-[#313131] text-ink' : 'text-[#cfcac1]'
+                    active ? 'bg-wine text-cream' : 'text-blush hover:text-cream'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">

@@ -27,9 +27,11 @@ export function createBlankScene(): TuiScene {
       title: 'Canvas',
       titleAlign: 'left',
       border: 'rounded',
+      fg: '#f2dace',
+      borderColor: '#aa5e7a',
       focusable: false,
       props: {
-        content: 'Drag a component from the left panel onto any edge.',
+        content: 'Pick a tool on the left, then click anywhere here to place it.',
       },
     },
     modals: [],

@@ -1,18 +1,18 @@
 import React, { useEffect } from 'react';
 import { CanvasViewport } from './components/CanvasViewport';
 import { CommandPalette } from './components/CommandPalette';
-import { IconRail } from './components/IconRail';
-import { InspectorPanel } from './components/InspectorPanel';
-import { LibraryPanel } from './components/LibraryPanel';
+import { LeftPane } from './components/LeftPane';
 import { TopBar } from './components/TopBar';
 import { useSceneStore } from './store/sceneStore';
 
 export const App: React.FC = () => {
+  const activeTool = useSceneStore((s) => s.activeTool);
   const selectedNodeId = useSceneStore((s) => s.selectedNodeId);
   const activeModalId = useSceneStore((s) => s.activeModalId);
   const commandPaletteOpen = useSceneStore((s) => s.commandPaletteOpen);
   const toast = useSceneStore((s) => s.toast);
 
+  const setActiveTool = useSceneStore((s) => s.setActiveTool);
   const splitNode = useSceneStore((s) => s.splitNode);
   const deleteNode = useSceneStore((s) => s.deleteNode);
   const nudgeSelectedConstraint = useSceneStore((s) => s.nudgeSelectedConstraint);
@@ -25,7 +25,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(clearToast, 2800);
+    const timer = window.setTimeout(clearToast, 2600);
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
 
@@ -59,7 +59,14 @@ export const App: React.FC = () => {
 
       if (commandPaletteOpen || isEditing) return;
 
-      if (e.key === 'h' || e.key === 'H') {
+      if (e.key === 'Escape') {
+        if (activeTool !== 'select') setActiveTool('select');
+        else if (activeModalId) toggleModalPreview(null);
+        else selectNode(null);
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setActiveTool('text');
+      } else if (e.key === 'h' || e.key === 'H') {
         if (selectedNodeId) {
           e.preventDefault();
           splitNode(selectedNodeId, 'horizontal');
@@ -80,18 +87,17 @@ export const App: React.FC = () => {
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
         nudgeSelectedConstraint(e.shiftKey ? -5 : -1);
-      } else if (e.key === 'Escape') {
-        if (activeModalId) toggleModalPreview(null);
-        else selectNode(null);
       }
     };
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [
+    activeTool,
     selectedNodeId,
     activeModalId,
     commandPaletteOpen,
+    setActiveTool,
     splitNode,
     deleteNode,
     nudgeSelectedConstraint,
@@ -103,23 +109,21 @@ export const App: React.FC = () => {
   ]);
 
   return (
-    <div className="h-screen w-screen bg-chrome flex flex-col overflow-hidden text-ink">
+    <div className="h-screen w-screen bg-void flex flex-col overflow-hidden text-cream">
       <TopBar />
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <IconRail />
-        <LibraryPanel />
+        <LeftPane />
         <CanvasViewport />
-        <InspectorPanel />
       </div>
       <CommandPalette />
 
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-md border text-[12px] font-medium ${
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-lg border text-[12px] font-medium ${
             toast.tone === 'error'
-              ? 'bg-[#2a1919] border-[#663131] text-[#fca5a5]'
-              : 'bg-[#222222] border-[#383838] text-ink'
+              ? 'bg-[#36111e] border-rose text-cream'
+              : 'bg-pane border-rose/50 text-cream'
           }`}
         >
           {toast.message}

@@ -1,13 +1,14 @@
-import {
-  parseSceneJson,
-  type Constraint,
-  type ModalAnchor,
-  type SceneDiagnostic,
-  type SplitDirection,
-  type ThemeId,
-  type TuiScene,
-  type WidgetNode,
+import type {
+  Constraint,
+  ModalAnchor,
+  SceneDiagnostic,
+  SplitDirection,
+  ThemeId,
+  TuiScene,
+  WidgetKind,
+  WidgetNode,
 } from '@tuicraft/core';
+import { parseSceneJson } from '@tuicraft/core';
 import { produce } from 'immer';
 import { create } from 'zustand';
 import { createDefaultScene, PRESET_OPTIONS, type PresetId } from './defaultScene';
@@ -24,8 +25,7 @@ import {
   type DropZone,
 } from './treeOps';
 
-export type LibraryTab = 'insert' | 'layers';
-export type RailMode = 'elements' | 'text' | 'templates' | 'overlays';
+export type ActiveTool = 'select' | WidgetKind;
 
 const MAX_HISTORY = 60;
 
@@ -52,8 +52,7 @@ export interface SceneStore {
   selectedNodeId: string | null;
   hoveredNodeId: string | null;
   activeModalId: string | null;
-  libraryTab: LibraryTab;
-  railMode: RailMode;
+  activeTool: ActiveTool;
   draggingKind: WidgetNode['kind'] | null;
   showGrid: boolean;
   showRulers: boolean;
@@ -65,8 +64,7 @@ export interface SceneStore {
   future: TuiScene[];
 
   // UI state
-  setLibraryTab: (tab: LibraryTab) => void;
-  setRailMode: (mode: RailMode) => void;
+  setActiveTool: (tool: ActiveTool) => void;
   setDraggingKind: (kind: WidgetNode['kind'] | null) => void;
   selectNode: (id: string | null) => void;
   setHoveredNode: (id: string | null) => void;
@@ -119,8 +117,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   selectedNodeId: initialScene.root.id,
   hoveredNodeId: null,
   activeModalId: null,
-  libraryTab: 'insert',
-  railMode: 'elements',
+  activeTool: 'select',
   draggingKind: null,
   showGrid: false,
   showRulers: true,
@@ -130,8 +127,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   past: [],
   future: [],
 
-  setLibraryTab: (tab) => set({ libraryTab: tab }),
-  setRailMode: (mode) => set({ railMode: mode, libraryTab: 'insert' }),
+  setActiveTool: (tool) => set({ activeTool: tool }),
   setDraggingKind: (kind) => set({ draggingKind: kind }),
   selectNode: (id) => set({ selectedNodeId: id }),
   setHoveredNode: (id) => set({ hoveredNodeId: id }),
@@ -225,6 +221,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       future: [],
       scene: next,
       selectedNodeId: newId,
+      activeTool: 'select',
       draggingKind: null,
     }));
   },
