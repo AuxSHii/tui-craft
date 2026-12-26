@@ -1,5 +1,6 @@
-import type { AsciiCharset, BannerStyle, BorderStyle, SliderStyle } from '@tuicraft/core';
+import type { BannerStyle, BorderStyle, SliderStyle } from '@tuicraft/core';
 import React, { useRef } from 'react';
+import { FIGLET_FONTS, renderFigletToCells } from '../raster/figletFonts';
 import { CURATED_FONTS } from '../raster/rasterize';
 import { useFreeformStore } from '../store/freeformStore';
 
@@ -29,13 +30,6 @@ const BANNER_STYLES: Array<{ id: BannerStyle; label: string }> = [
   { id: 'framed', label: 'Framed' },
   { id: 'braille', label: 'Braille' },
   { id: 'half_block', label: 'Pixel' },
-];
-
-const ASCII_CHARSETS: Array<{ id: AsciiCharset; label: string }> = [
-  { id: 'nightfall', label: 'Script' },
-  { id: 'classic', label: 'Serif' },
-  { id: 'slash', label: 'Slash' },
-  { id: 'minimal', label: 'Poster' },
 ];
 
 const SLIDER_STYLES: Array<{ id: SliderStyle; label: string }> = [
@@ -198,7 +192,25 @@ export const FloatingInspector: React.FC = () => {
           <input
             type="text"
             value={el.text ?? ''}
-            onChange={(e) => updateElement(el.id, { text: e.target.value, cells: [] })}
+            onChange={(e) => {
+              const nextText = e.target.value;
+              if (el.bannerStyle === 'ascii') {
+                const fontId = FIGLET_FONTS.some((f) => f.id === el.fontFamily)
+                  ? el.fontFamily!
+                  : 'NV Script';
+                const res = renderFigletToCells(nextText || ' ', fontId, el.fg ?? '#f2dace', el.gradientEnd);
+                updateElement(el.id, {
+                  text: nextText,
+                  width: Math.min(scene.width - el.x, Math.max(8, res.gridWidth)),
+                  height: Math.min(scene.height - el.y, Math.max(3, res.gridHeight)),
+                  gridWidth: res.gridWidth,
+                  gridHeight: res.gridHeight,
+                  cells: res.cells,
+                });
+              } else {
+                updateElement(el.id, { text: nextText, cells: [] });
+              }
+            }}
             placeholder="Heading / wordmark"
             className="prop-input w-full"
           />
@@ -210,20 +222,30 @@ export const FloatingInspector: React.FC = () => {
                 data-active={(el.bannerStyle ?? 'monoline') === b.id}
                 onClick={() => {
                   const isAscii = b.id === 'ascii';
-                  const isRaster = isAscii || b.id === 'braille' || b.id === 'half_block';
+                  const isRaster = b.id === 'braille' || b.id === 'half_block';
+                  if (isAscii) {
+                    const fontId = FIGLET_FONTS.some((f) => f.id === el.fontFamily)
+                      ? el.fontFamily!
+                      : 'NV Script';
+                    const res = renderFigletToCells(el.text || 'TITLE', fontId, el.fg ?? '#f2dace', el.gradientEnd);
+                    updateElement(el.id, {
+                      bannerStyle: 'ascii',
+                      fontFamily: fontId,
+                      width: Math.min(scene.width - el.x, Math.max(20, res.gridWidth)),
+                      height: Math.min(scene.height - el.y, Math.max(3, res.gridHeight)),
+                      gridWidth: res.gridWidth,
+                      gridHeight: res.gridHeight,
+                      cells: res.cells,
+                    });
+                    return;
+                  }
                   updateElement(el.id, {
                     bannerStyle: b.id,
                     cells: [],
-                    height: isAscii
-                      ? Math.max(el.height, 9)
-                      : isRaster
-                        ? Math.max(el.height, 6)
-                        : Math.max(b.id === 'minimal' || b.id === 'kicker' ? 1 : b.id === 'underline' ? 2 : 3, el.height),
-                    width: isAscii
-                      ? Math.max(el.width, 56)
-                      : isRaster
-                        ? Math.max(el.width, 40)
-                        : el.width,
+                    height: isRaster
+                      ? Math.max(el.height, 8)
+                      : Math.max(b.id === 'minimal' || b.id === 'kicker' ? 1 : b.id === 'underline' ? 2 : 3, el.height),
+                    width: isRaster ? Math.max(el.width, 48) : el.width,
                   });
                 }}
                 className="prop-btn text-[10.5px]"
@@ -232,25 +254,54 @@ export const FloatingInspector: React.FC = () => {
               </button>
             ))}
           </div>
-          {(el.bannerStyle === 'ascii' || el.bannerStyle === 'braille' || el.bannerStyle === 'half_block') && (
+          {el.bannerStyle === 'ascii' && (
             <>
-              {el.bannerStyle === 'ascii' && (
-                <div className="grid grid-cols-4 gap-1">
-                  {ASCII_CHARSETS.map((cs) => (
-                    <button
-                      key={cs.id}
-                      type="button"
-                      data-active={(el.asciiCharset ?? 'nightfall') === cs.id}
-                      onClick={() => updateElement(el.id, { asciiCharset: cs.id, cells: [] })}
-                      className="prop-btn text-[9.5px]"
-                    >
-                      {cs.label}
-                    </button>
-                  ))}
-                </div>
-              )}
               <select
-                value={el.fontFamily ?? 'UnifrakturMaguntia'}
+                value={FIGLET_FONTS.some((f) => f.id === el.fontFamily) ? el.fontFamily! : 'NV Script'}
+                onChange={(e) => {
+                  const fontId = e.target.value;
+                  const res = renderFigletToCells(el.text || 'TITLE', fontId, el.fg ?? '#f2dace', el.gradientEnd);
+                  updateElement(el.id, {
+                    fontFamily: fontId,
+                    width: Math.min(scene.width - el.x, Math.max(12, res.gridWidth)),
+                    height: Math.min(scene.height - el.y, Math.max(3, res.gridHeight)),
+                    gridWidth: res.gridWidth,
+                    gridHeight: res.gridHeight,
+                    cells: res.cells,
+                  });
+                }}
+                className="prop-input w-full"
+              >
+                {FIGLET_FONTS.map((f) => (
+                  <option key={f.id} value={f.id} className="bg-[#120f12]">
+                    {f.label} ({f.category})
+                  </option>
+                ))}
+              </select>
+              <label className="space-y-1 block">
+                <span className="text-[10.5px] text-[#9e8588] block">Gradient end</span>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={el.gradientEnd ?? '#aa5e7a'}
+                    onChange={(e) => updateElement(el.id, { gradientEnd: e.target.value, cells: [] })}
+                    className="w-7 h-6 bg-transparent border-0 p-0 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => updateElement(el.id, { gradientEnd: undefined, cells: [] })}
+                    className="text-[11px] text-[#9e8588] hover:text-cream"
+                  >
+                    Solid
+                  </button>
+                </div>
+              </label>
+            </>
+          )}
+          {(el.bannerStyle === 'braille' || el.bannerStyle === 'half_block') && (
+            <>
+              <select
+                value={el.fontFamily ?? 'Syne'}
                 onChange={(e) => updateElement(el.id, { fontFamily: e.target.value, cells: [] })}
                 className="prop-input w-full"
               >

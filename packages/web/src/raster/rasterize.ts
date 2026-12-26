@@ -92,13 +92,12 @@ function sampleCanvasAtAspect(
     const weight = opts.fontWeight ?? 700;
     const italic = opts.italic ? 'italic ' : '';
 
-    // Stretch canvas slightly horizontally for ASCII mode so cells match real ~1:2 aspect ratio
-    const isAscii = opts.renderMode === 'ascii';
-    const drawScaleX = isAscii ? 0.56 : 1;
+    // Match real terminal cell aspect ratio (cellH / cellW ≈ 2.29) so glyphs never squish!
+    const drawScaleX = opts.renderMode === 'ascii' ? 2.15 : 1.15;
 
     ctx.save();
     ctx.translate(hw / 2, hh / 2);
-    if (isAscii) ctx.scale(drawScaleX, 1);
+    ctx.scale(drawScaleX, 1);
 
     let fontSize = Math.max(14, Math.floor(hh * 0.78));
     ctx.font = `${italic}${weight} ${fontSize}px "${opts.fontFamily}", Georgia, serif`;
