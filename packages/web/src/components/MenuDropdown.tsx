@@ -13,9 +13,14 @@ const SIZES = [
 interface MenuDropdownProps {
   onOpenCode: () => void;
   onOpenTest: () => void;
+  onOpenAbout: () => void;
 }
 
-export const MenuDropdown: React.FC<MenuDropdownProps> = ({ onOpenCode, onOpenTest }) => {
+export const MenuDropdown: React.FC<MenuDropdownProps> = ({
+  onOpenCode,
+  onOpenTest,
+  onOpenAbout,
+}) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [folderName, setFolderName] = useState<string | null>(getConnectedFolderName());
 
@@ -201,6 +206,19 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({ onOpenCode, onOpenTe
                 ))}
               </div>
             </div>
+
+            <div className="h-px bg-hair my-1" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenAbout();
+              }}
+              className="menu-item"
+            >
+              <span>About</span>
+            </button>
           </div>
         </>
       )}

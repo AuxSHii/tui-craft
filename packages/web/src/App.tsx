@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AboutModal } from './components/AboutModal';
 import { AnimationStrip } from './components/AnimationStrip';
 import { CodeDrawer } from './components/CodeDrawer';
 import { FloatingInspector } from './components/FloatingInspector';
@@ -16,6 +17,7 @@ export const App: React.FC = () => {
   const [testOpen, setTestOpen] = useState(false);
   const [animOpen, setAnimOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const zoom = useFreeformStore((s) => s.zoom);
   const canUndo = useFreeformStore((s) => s.past.length > 0);
   const canRedo = useFreeformStore((s) => s.future.length > 0);
@@ -88,6 +90,7 @@ export const App: React.FC = () => {
         setHelpOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setHelpOpen(false);
+        setAboutOpen(false);
         setTool('select');
         select(null);
       } else if (k === 'v') setTool('select');
@@ -128,13 +131,18 @@ export const App: React.FC = () => {
   return (
     <div className="h-screen w-screen bg-[#08080a] overflow-hidden relative text-cream">
       <FreeformCanvas />
-      <MenuDropdown onOpenCode={() => setCodeOpen(true)} onOpenTest={() => setTestOpen(true)} />
+      <MenuDropdown
+        onOpenCode={() => setCodeOpen(true)}
+        onOpenTest={() => setTestOpen(true)}
+        onOpenAbout={() => setAboutOpen(true)}
+      />
       <FloatingToolbar />
       <FloatingInspector />
       <AnimationStrip open={animOpen} onClose={() => setAnimOpen(false)} />
       <TerminalTestModal open={testOpen} onClose={() => setTestOpen(false)} />
       <CodeDrawer open={codeOpen} onClose={() => setCodeOpen(false)} />
       <ShortcutsModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       {/* Minimal bottom-right Animation & Shortcuts pills */}
       <div className="fixed bottom-3.5 right-3.5 z-30 flex items-center gap-2 select-none">
