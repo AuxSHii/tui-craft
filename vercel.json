@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build --workspace @tuicraft/core && npm run build --workspace @tuicraft/web",
+  "outputDirectory": "packages/web/dist",
+  "framework": "vite"
+}

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+.vercel/
 verification/.generated/
 verification/rust-check/src/ui_generated.rs
 verification/rust-check/target/
