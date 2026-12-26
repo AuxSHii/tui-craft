@@ -27,10 +27,14 @@ export const BannerStyleSchema = z.enum([
   'kicker',
   'underline',
   'framed',
+  'ascii',
   'braille',
   'half_block',
 ]);
 export type BannerStyle = z.infer<typeof BannerStyleSchema>;
+
+export const AsciiCharsetSchema = z.enum(['nightfall', 'classic', 'slash', 'minimal']);
+export type AsciiCharset = z.infer<typeof AsciiCharsetSchema>;
 
 export const SliderStyleSchema = z.enum([
   'dot',
@@ -74,6 +78,7 @@ export const FreeformElementSchema = z.object({
   sliderStyle: SliderStyleSchema.optional(),
   variant: z.string().optional(),
   bannerStyle: BannerStyleSchema.optional(),
+  asciiCharset: AsciiCharsetSchema.optional(),
   fontFamily: z.string().optional(),
   gradientEnd: z.string().optional(),
   imageDataUrl: z.string().optional(),

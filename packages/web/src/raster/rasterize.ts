@@ -1,27 +1,34 @@
-import type { RasterCell } from '@tuicraft/core';
+import type { AsciiCharset, RasterCell } from '@tuicraft/core';
 
 export interface CuratedFont {
   family: string;
   label: string;
-  category: 'Cursive' | 'Display' | 'Serif' | 'Pixel' | 'Mono';
+  category: 'Cursive' | 'Serif' | 'Gothic' | 'Display' | 'Pixel' | 'Mono';
 }
 
 export const CURATED_FONTS: CuratedFont[] = [
-  { family: 'Pacifico', label: 'Pacifico', category: 'Cursive' },
-  { family: 'Dancing Script', label: 'Dancing Script', category: 'Cursive' },
-  { family: 'Satisfy', label: 'Satisfy', category: 'Cursive' },
+  { family: 'UnifrakturMaguntia', label: 'Fraktur Gothic', category: 'Gothic' },
+  { family: 'Playfair Display', label: 'Playfair Display', category: 'Serif' },
+  { family: 'Instrument Serif', label: 'Instrument Serif', category: 'Serif' },
+  { family: 'Cinzel', label: 'Cinzel Classic', category: 'Serif' },
+  { family: 'Times New Roman', label: 'Times New Roman', category: 'Serif' },
   { family: 'Great Vibes', label: 'Great Vibes', category: 'Cursive' },
+  { family: 'Dancing Script', label: 'Dancing Script', category: 'Cursive' },
+  { family: 'Pacifico', label: 'Pacifico', category: 'Cursive' },
+  { family: 'Satisfy', label: 'Satisfy', category: 'Cursive' },
   { family: 'Syne', label: 'Syne', category: 'Display' },
   { family: 'Righteous', label: 'Righteous', category: 'Display' },
   { family: 'Bungee', label: 'Bungee', category: 'Display' },
-  { family: 'Playfair Display', label: 'Playfair Display', category: 'Serif' },
   { family: 'Silkscreen', label: 'Silkscreen', category: 'Pixel' },
   { family: 'JetBrains Mono', label: 'JetBrains Mono', category: 'Mono' },
 ];
 
+export type RasterRenderMode = 'half_block' | 'braille' | 'ascii';
+
 export interface RasterizeOptions {
   source: 'text' | 'image';
-  renderMode: 'half_block' | 'braille';
+  renderMode: RasterRenderMode;
+  asciiCharset?: AsciiCharset;
   gridWidth: number;
   gridHeight: number;
   text: string;
@@ -57,18 +64,12 @@ const BRAILLE_BITS: ReadonlyArray<readonly [number, number, number]> = [
   [1, 3, 0x80],
 ];
 
-/**
- * Supersampled rasterizer that preserves TRUE terminal cell aspect ratio (cellW / cellH ≈ 0.44)
- * so text in Braille and Half-Block modes stays crisp, proportionate, and readable instead of
- * squished or turned into solid blocks!
- */
 function sampleCanvasAtAspect(
   pw: number,
   ph: number,
   opts: RasterizeOptions,
   image?: HTMLImageElement,
 ): Uint8ClampedArray {
-  // Render into a high-resolution canvas (4× per sample dot), then area-average down
   const scale = 4;
   const hw = pw * scale;
   const hh = ph * scale;
@@ -91,18 +92,26 @@ function sampleCanvasAtAspect(
     const weight = opts.fontWeight ?? 700;
     const italic = opts.italic ? 'italic ' : '';
 
-    // True font size fits cleanly with generous margins so strokes stay crisp & separated
-    let fontSize = Math.max(14, Math.floor(hh * 0.72));
-    ctx.font = `${italic}${weight} ${fontSize}px "${opts.fontFamily}", sans-serif`;
+    // Stretch canvas slightly horizontally for ASCII mode so cells match real ~1:2 aspect ratio
+    const isAscii = opts.renderMode === 'ascii';
+    const drawScaleX = isAscii ? 0.56 : 1;
+
+    ctx.save();
+    ctx.translate(hw / 2, hh / 2);
+    if (isAscii) ctx.scale(drawScaleX, 1);
+
+    let fontSize = Math.max(14, Math.floor(hh * 0.78));
+    ctx.font = `${italic}${weight} ${fontSize}px "${opts.fontFamily}", Georgia, serif`;
     const measured = Math.max(1, ctx.measureText(text).width);
-    const maxW = hw * 0.92;
+    const maxW = (hw / drawScaleX) * 0.94;
     if (measured > maxW) {
       fontSize = Math.max(10, Math.floor(fontSize * (maxW / measured)));
-      ctx.font = `${italic}${weight} ${fontSize}px "${opts.fontFamily}", sans-serif`;
+      ctx.font = `${italic}${weight} ${fontSize}px "${opts.fontFamily}", Georgia, serif`;
     }
 
     if (opts.gradientEndColor) {
-      const grad = ctx.createLinearGradient(0, 0, hw, hh * 0.4);
+      const halfSpan = maxW * 0.5;
+      const grad = ctx.createLinearGradient(-halfSpan, 0, halfSpan, 0);
       grad.addColorStop(0, opts.fgColor);
       grad.addColorStop(1, opts.gradientEndColor);
       ctx.fillStyle = grad;
@@ -111,10 +120,10 @@ function sampleCanvasAtAspect(
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, hw / 2, hh / 2 + fontSize * 0.04);
+    ctx.fillText(text, 0, fontSize * 0.04);
+    ctx.restore();
   }
 
-  // Downsample 4x4 boxes into target pw x ph pixels
   const src = ctx.getImageData(0, 0, hw, hh).data;
   const out = new Uint8ClampedArray(pw * ph * 4);
   const blockCount = scale * scale;
@@ -147,17 +156,127 @@ function sampleCanvasAtAspect(
   return out;
 }
 
+function alphaAt(data: Uint8ClampedArray, pw: number, ph: number, x: number, y: number): number {
+  if (x < 0 || y < 0 || x >= pw || y >= ph) return 0;
+  return data[(y * pw + x) * 4 + 3] ?? 0;
+}
+
+/**
+ * Character-based hero typography engine inspired by classic FIGlet & nvscript / nightfall-tui.
+ * Matches edge orientation (vertical / horizontal / diagonal) and stroke density to crisp
+ * ASCII glyphs (`8`, `d`, `b`, `P`, `Y`, `I`, `,`, `'`, `/`, `\`, `_`, `-`, `g`, etc.).
+ */
+function pixelsToAsciiCells(
+  data: Uint8ClampedArray,
+  pw: number,
+  ph: number,
+  charset: AsciiCharset,
+  threshold: number,
+): RasterCell[] {
+  const cells: RasterCell[] = new Array<RasterCell>(pw * ph);
+  const cutoff = Math.max(25, Math.min(200, Math.round(threshold * 0.55)));
+
+  const ramps: Record<AsciiCharset, string> = {
+    nightfall: ".,'`_dPb8gY",
+    classic: '.,:;i1tfLCG08@',
+    slash: '._,-~/\\|()[]#8',
+    minimal: '.:-=+*#%@',
+  };
+
+  for (let y = 0; y < ph; y++) {
+    for (let x = 0; x < pw; x++) {
+      const idx = (y * pw + x) * 4;
+      const a = data[idx + 3] ?? 0;
+      if (a < cutoff) {
+        cells[y * pw + x] = { char: ' ', fg: '#f2dace' };
+        continue;
+      }
+
+      const norm = Math.max(0, Math.min(1, (a - cutoff) / Math.max(1, 255 - cutoff)));
+      const fg = toHex(data[idx]!, data[idx + 1]!, data[idx + 2]!);
+
+      if (charset === 'nightfall') {
+        const up = alphaAt(data, pw, ph, x, y - 1);
+        const down = alphaAt(data, pw, ph, x, y + 1);
+        const left = alphaAt(data, pw, ph, x - 1, y);
+        const right = alphaAt(data, pw, ph, x + 1, y);
+        const tl = alphaAt(data, pw, ph, x - 1, y - 1);
+        const tr = alphaAt(data, pw, ph, x + 1, y - 1);
+        const bl = alphaAt(data, pw, ph, x - 1, y + 1);
+        const br = alphaAt(data, pw, ph, x + 1, y + 1);
+
+        let ch = '8';
+        if (norm > 0.72) {
+          if (up < cutoff && left < cutoff) ch = ',';
+          else if (up < cutoff && right < cutoff) ch = 'g';
+          else if (down < cutoff && left < cutoff) ch = 'Y';
+          else if (down < cutoff && right < cutoff) ch = 'P';
+          else if (up < cutoff) ch = '8';
+          else if (left < cutoff) ch = 'I';
+          else if (right < cutoff) ch = 'b';
+          else ch = '8';
+        } else if (norm > 0.35) {
+          if (down > up + 45 && right > left + 35) ch = 'd';
+          else if (down > up + 45 && left > right + 35) ch = 'b';
+          else if (up > down + 45 && right > left + 35) ch = 'Y';
+          else if (up > down + 45 && left > right + 35) ch = 'P';
+          else if (Math.abs(tl + br - (tr + bl)) > 160) ch = tl + br > tr + bl ? 'b' : 'd';
+          else if (up + down > left + right + 60) ch = 'I';
+          else ch = 'g';
+        } else {
+          if (down > up + 30) ch = ',';
+          else if (up > down + 30) ch = "'";
+          else ch = '`';
+        }
+
+        cells[y * pw + x] = { char: ch, fg };
+        continue;
+      }
+
+      if (charset === 'slash') {
+        const up = alphaAt(data, pw, ph, x, y - 1);
+        const down = alphaAt(data, pw, ph, x, y + 1);
+        const left = alphaAt(data, pw, ph, x - 1, y);
+        const right = alphaAt(data, pw, ph, x + 1, y);
+        const tl = alphaAt(data, pw, ph, x - 1, y - 1);
+        const tr = alphaAt(data, pw, ph, x + 1, y - 1);
+        const bl = alphaAt(data, pw, ph, x - 1, y + 1);
+        const br = alphaAt(data, pw, ph, x + 1, y + 1);
+
+        let ch = '#';
+        if (norm < 0.28) ch = down > up ? ',' : "'";
+        else if (Math.abs(tr + bl - (tl + br)) > 180) ch = tr + bl > tl + br ? '/' : '\\';
+        else if (up + down > left + right + 80) ch = '|';
+        else if (left + right > up + down + 80) ch = down > up ? '_' : '-';
+        else ch = norm > 0.72 ? '8' : 'o';
+
+        cells[y * pw + x] = { char: ch, fg };
+        continue;
+      }
+
+      const ramp = ramps[charset];
+      const ri = Math.min(ramp.length - 1, Math.floor(norm * ramp.length));
+      cells[y * pw + x] = { char: ramp[ri]!, fg };
+    }
+  }
+  return cells;
+}
+
 function pixelsToCells(
   data: Uint8ClampedArray,
   pw: number,
   ph: number,
   gw: number,
   gh: number,
-  mode: 'half_block' | 'braille',
+  mode: RasterRenderMode,
   threshold: number,
+  asciiCharset: AsciiCharset,
 ): RasterCell[] {
+  if (mode === 'ascii') {
+    return pixelsToAsciiCells(data, pw, ph, asciiCharset, threshold);
+  }
+
   const cells: RasterCell[] = new Array<RasterCell>(gw * gh);
-  // Crisp alpha cutoff avoids bleeding halos into giant solid rectangles!
   const cutoff = Math.max(40, Math.min(240, threshold));
 
   if (mode === 'half_block') {
@@ -235,20 +354,21 @@ export async function rasterizeArt(opts: RasterizeOptions): Promise<BakedRasterR
   const gw = Math.max(2, Math.min(200, Math.floor(opts.gridWidth)));
   const gh = Math.max(1, Math.min(60, Math.floor(opts.gridHeight)));
   const pw = opts.renderMode === 'braille' ? gw * 2 : gw;
-  const ph = opts.renderMode === 'braille' ? gh * 4 : gh * 2;
+  const ph = opts.renderMode === 'braille' ? gh * 4 : opts.renderMode === 'half_block' ? gh * 2 : gh;
   const threshold = opts.threshold ?? 135;
+  const asciiCharset = opts.asciiCharset ?? 'nightfall';
 
   if (opts.source === 'text') {
     try {
       await document.fonts.load(`${opts.italic ? 'italic ' : ''}${opts.fontWeight ?? 700} 48px "${opts.fontFamily}"`);
     } catch {
-      // Fallback font gracefully if offline
+      // Fallback gracefully if offline
     }
     const pixels = sampleCanvasAtAspect(pw, ph, opts);
     return {
       gridWidth: gw,
       gridHeight: gh,
-      cells: pixelsToCells(pixels, pw, ph, gw, gh, opts.renderMode, threshold),
+      cells: pixelsToCells(pixels, pw, ph, gw, gh, opts.renderMode, threshold, asciiCharset),
     };
   }
 
@@ -267,6 +387,6 @@ export async function rasterizeArt(opts: RasterizeOptions): Promise<BakedRasterR
   return {
     gridWidth: gw,
     gridHeight: gh,
-    cells: pixelsToCells(pixels, pw, ph, gw, gh, opts.renderMode, threshold),
+    cells: pixelsToCells(pixels, pw, ph, gw, gh, opts.renderMode, threshold, asciiCharset),
   };
 }

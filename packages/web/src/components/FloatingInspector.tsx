@@ -1,4 +1,4 @@
-import type { BannerStyle, BorderStyle, SliderStyle } from '@tuicraft/core';
+import type { AsciiCharset, BannerStyle, BorderStyle, SliderStyle } from '@tuicraft/core';
 import React, { useRef } from 'react';
 import { CURATED_FONTS } from '../raster/rasterize';
 import { useFreeformStore } from '../store/freeformStore';
@@ -18,6 +18,7 @@ const BG_SWATCHES = [
 const BORDERS: BorderStyle[] = ['none', 'single', 'rounded', 'double', 'ascii'];
 
 const BANNER_STYLES: Array<{ id: BannerStyle; label: string }> = [
+  { id: 'ascii', label: 'ASCII' },
   { id: 'monoline', label: 'Line' },
   { id: 'double', label: 'Double' },
   { id: 'block', label: 'Solid' },
@@ -28,6 +29,13 @@ const BANNER_STYLES: Array<{ id: BannerStyle; label: string }> = [
   { id: 'framed', label: 'Framed' },
   { id: 'braille', label: 'Braille' },
   { id: 'half_block', label: 'Pixel' },
+];
+
+const ASCII_CHARSETS: Array<{ id: AsciiCharset; label: string }> = [
+  { id: 'nightfall', label: 'Script' },
+  { id: 'classic', label: 'Serif' },
+  { id: 'slash', label: 'Slash' },
+  { id: 'minimal', label: 'Poster' },
 ];
 
 const SLIDER_STYLES: Array<{ id: SliderStyle; label: string }> = [
@@ -201,12 +209,21 @@ export const FloatingInspector: React.FC = () => {
                 type="button"
                 data-active={(el.bannerStyle ?? 'monoline') === b.id}
                 onClick={() => {
-                  const isRaster = b.id === 'braille' || b.id === 'half_block';
+                  const isAscii = b.id === 'ascii';
+                  const isRaster = isAscii || b.id === 'braille' || b.id === 'half_block';
                   updateElement(el.id, {
                     bannerStyle: b.id,
                     cells: [],
-                    height: isRaster ? Math.max(el.height, 6) : Math.max(b.id === 'minimal' || b.id === 'kicker' ? 1 : b.id === 'underline' ? 2 : 3, el.height),
-                    width: isRaster ? Math.max(el.width, 40) : el.width,
+                    height: isAscii
+                      ? Math.max(el.height, 9)
+                      : isRaster
+                        ? Math.max(el.height, 6)
+                        : Math.max(b.id === 'minimal' || b.id === 'kicker' ? 1 : b.id === 'underline' ? 2 : 3, el.height),
+                    width: isAscii
+                      ? Math.max(el.width, 56)
+                      : isRaster
+                        ? Math.max(el.width, 40)
+                        : el.width,
                   });
                 }}
                 className="prop-btn text-[10.5px]"
@@ -215,10 +232,25 @@ export const FloatingInspector: React.FC = () => {
               </button>
             ))}
           </div>
-          {(el.bannerStyle === 'braille' || el.bannerStyle === 'half_block') && (
+          {(el.bannerStyle === 'ascii' || el.bannerStyle === 'braille' || el.bannerStyle === 'half_block') && (
             <>
+              {el.bannerStyle === 'ascii' && (
+                <div className="grid grid-cols-4 gap-1">
+                  {ASCII_CHARSETS.map((cs) => (
+                    <button
+                      key={cs.id}
+                      type="button"
+                      data-active={(el.asciiCharset ?? 'nightfall') === cs.id}
+                      onClick={() => updateElement(el.id, { asciiCharset: cs.id, cells: [] })}
+                      className="prop-btn text-[9.5px]"
+                    >
+                      {cs.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <select
-                value={el.fontFamily ?? 'Syne'}
+                value={el.fontFamily ?? 'UnifrakturMaguntia'}
                 onChange={(e) => updateElement(el.id, { fontFamily: e.target.value, cells: [] })}
                 className="prop-input w-full"
               >

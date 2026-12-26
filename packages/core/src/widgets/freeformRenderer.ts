@@ -245,7 +245,7 @@ export function renderFreeformElement(buffer: CellBuffer, el: FreeformElement, s
     case 'banner':
     case 'image': {
       const style = el.kind === 'image' ? 'half_block' : (el.bannerStyle ?? 'monoline');
-      if (el.kind === 'banner' && style !== 'braille' && style !== 'half_block') {
+      if (el.kind === 'banner' && style !== 'braille' && style !== 'half_block' && style !== 'ascii') {
         const rows = renderStyledBanner(el.text || 'TUICRAFT', style);
         const startY = iy + Math.max(0, Math.floor((ih - rows.length) / 2));
         for (let r = 0; r < rows.length && startY + r < iy + ih; r++) {

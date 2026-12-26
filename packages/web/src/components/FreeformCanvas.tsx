@@ -60,14 +60,22 @@ export const FreeformCanvas: React.FC = () => {
     for (const el of scene.elements) {
       const needsBake =
         el.kind === 'image' ||
-        (el.kind === 'banner' && (el.bannerStyle === 'braille' || el.bannerStyle === 'half_block'));
+        (el.kind === 'banner' && (el.bannerStyle === 'ascii' || el.bannerStyle === 'braille' || el.bannerStyle === 'half_block'));
       if (!needsBake) continue;
 
       const b = el.border !== 'none' && el.width >= 2 && el.height >= 2 ? 1 : 0;
       const gw = Math.max(2, el.width - 2 * b);
       const gh = Math.max(1, el.height - 2 * b);
-      const mode = el.kind === 'image' ? 'half_block' : (el.bannerStyle === 'half_block' ? 'half_block' : 'braille');
-      const key = `${el.kind}|${mode}|${gw}x${gh}|${el.text ?? ''}|${el.fontFamily ?? 'Syne'}|${el.fg}|${el.gradientEnd ?? ''}|${el.threshold ?? 135}|${(el.imageDataUrl ?? '').length}`;
+      const mode =
+        el.kind === 'image'
+          ? 'half_block'
+          : el.bannerStyle === 'ascii'
+            ? 'ascii'
+            : el.bannerStyle === 'half_block'
+              ? 'half_block'
+              : 'braille';
+      const charset = el.asciiCharset ?? 'nightfall';
+      const key = `${el.kind}|${mode}|${charset}|${gw}x${gh}|${el.text ?? ''}|${el.fontFamily ?? 'UnifrakturMaguntia'}|${el.fg}|${el.gradientEnd ?? ''}|${el.threshold ?? 135}|${(el.imageDataUrl ?? '').length}`;
 
       const hasValid =
         el.gridWidth === gw &&
@@ -81,10 +89,11 @@ export const FreeformCanvas: React.FC = () => {
       void rasterizeArt({
         source: el.kind === 'image' ? 'image' : 'text',
         renderMode: mode,
+        asciiCharset: charset,
         gridWidth: gw,
         gridHeight: gh,
         text: el.text ?? 'tuicraft',
-        fontFamily: el.fontFamily ?? 'Syne',
+        fontFamily: el.fontFamily ?? 'UnifrakturMaguntia',
         fgColor: el.fg ?? '#f2dace',
         gradientEndColor: el.gradientEnd,
         imageDataUrl: el.imageDataUrl,
