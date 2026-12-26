@@ -84,11 +84,71 @@ export interface FigletRenderResult {
   cells: RasterCell[];
 }
 
+function scaleCellsToBox(
+  src: RasterCell[],
+  srcW: number,
+  srcH: number,
+  dstW: number,
+  dstH: number,
+  defaultFg: string,
+): FigletRenderResult {
+  if (srcW === dstW && srcH === dstH) {
+    return { gridWidth: srcW, gridHeight: srcH, cells: src };
+  }
+
+  // Fit preserving aspect ratio (with slight terminal readability headroom)
+  const scale = Math.min(dstW / Math.max(1, srcW), dstH / Math.max(1, srcH));
+  const outW = Math.max(1, Math.min(dstW, Math.round(srcW * scale)));
+  const outH = Math.max(1, Math.min(dstH, Math.round(srcH * scale)));
+  const out: RasterCell[] = new Array<RasterCell>(outW * outH);
+
+  for (let y = 0; y < outH; y++) {
+    const sy0 = Math.floor((y * srcH) / outH);
+    const sy1 = Math.max(sy0 + 1, Math.ceil(((y + 1) * srcH) / outH));
+    for (let x = 0; x < outW; x++) {
+      const sx0 = Math.floor((x * srcW) / outW);
+      const sx1 = Math.max(sx0 + 1, Math.ceil(((x + 1) * srcW) / outW));
+
+      // Ink-preserving sample: prefer non-space glyphs inside the source region so thin strokes don't vanish
+      let picked: RasterCell | null = null;
+      if (outW >= srcW && outH >= srcH) {
+        const nx = Math.min(srcW - 1, Math.floor((x * srcW) / outW));
+        const ny = Math.min(srcH - 1, Math.floor((y * srcH) / outH));
+        picked = src[ny * srcW + nx] ?? null;
+      } else {
+        const counts = new Map<string, { count: number; cell: RasterCell }>();
+        for (let sy = sy0; sy < Math.min(srcH, sy1); sy++) {
+          for (let sx = sx0; sx < Math.min(srcW, sx1); sx++) {
+            const c = src[sy * srcW + sx];
+            if (!c || c.char === ' ') continue;
+            const entry = counts.get(c.char);
+            if (entry) entry.count += 1;
+            else counts.set(c.char, { count: 1, cell: c });
+          }
+        }
+        let bestCount = 0;
+        for (const entry of counts.values()) {
+          if (entry.count > bestCount) {
+            bestCount = entry.count;
+            picked = entry.cell;
+          }
+        }
+      }
+
+      out[y * outW + x] = picked ? { ...picked } : { char: ' ', fg: defaultFg };
+    }
+  }
+
+  return { gridWidth: outW, gridHeight: outH, cells: out };
+}
+
 export function renderFigletToCells(
   text: string,
   fontId: string,
   fgColor: string,
   gradientEndColor?: string,
+  targetWidth?: number,
+  targetHeight?: number,
 ): FigletRenderResult {
   const font = ensureFont(fontId);
   const content = (text || 'Nightfall').trim() || 'Nightfall';
@@ -120,6 +180,10 @@ export function renderFigletToCells(
         cells[y * maxWidth + x] = { char: ch, fg };
       }
     }
+  }
+
+  if (targetWidth && targetHeight) {
+    return scaleCellsToBox(cells, maxWidth, height, targetWidth, targetHeight, fgColor);
   }
 
   return { gridWidth: maxWidth, gridHeight: height, cells };

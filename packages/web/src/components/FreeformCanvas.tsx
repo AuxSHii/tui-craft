@@ -68,13 +68,20 @@ export const FreeformCanvas: React.FC = () => {
       const gw = Math.max(2, el.width - 2 * b);
       const gh = Math.max(1, el.height - 2 * b);
 
-      // Authentic offline FIGlet character typography for ASCII mode (100% readable!)
+      // Authentic offline FIGlet character typography for ASCII mode — scales live to fit resized box!
       if (el.kind === 'banner' && el.bannerStyle === 'ascii') {
         const fontId = el.fontFamily || 'NV Script';
-        const key = `figlet|${fontId}|${el.text ?? 'Nightfall'}|${el.fg}|${el.gradientEnd ?? ''}`;
+        const key = `figlet|${fontId}|${gw}x${gh}|${el.text ?? 'Nightfall'}|${el.fg}|${el.gradientEnd ?? ''}`;
         if (bakeKeyRef.current.get(el.id) === key && el.cells && el.cells.length > 0) continue;
         bakeKeyRef.current.set(el.id, key);
-        const res = renderFigletToCells(el.text ?? 'Nightfall', fontId, el.fg ?? '#f2dace', el.gradientEnd);
+        const res = renderFigletToCells(
+          el.text ?? 'Nightfall',
+          fontId,
+          el.fg ?? '#f2dace',
+          el.gradientEnd,
+          gw,
+          gh,
+        );
         bakeCellsSilent(el.id, res.gridWidth, res.gridHeight, res.cells);
         continue;
       }
