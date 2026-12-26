@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-desk: #0e0e0e;
+  --bg-stage: #111111;
+  --bg-panel: #171717;
+  --bg-control: #222222;
+  --line-frame: #333333;
+  --line-frame-hi: #4a4a4a;
+  --ink-primary: #efece6;
+  --ink-muted: #8c8880;
+  --accent-signal: #f26430;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-desk);
+  color: var(--ink-primary);
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-signal);
+  outline-offset: 2px;
+}
+
+/* Tactile Poolsuite-inspired dark hardware controls */
+.tactile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  background-color: #202020;
+  border: 1px solid #383838;
+  border-radius: 6px;
+  color: #efece6;
+  box-shadow: 1px 2px 0 #050505;
+  transition: transform 80ms ease, box-shadow 80ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.tactile-btn:hover:not(:disabled) {
+  border-color: #545454;
+  background-color: #272727;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 0 0 0 #050505;
+}
+
+.tactile-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.tactile-btn-signal {
+  background-color: #f26430;
+  border-color: #ff8557;
+  color: #111111;
+  font-weight: 600;
+  box-shadow: 1px 2px 0 #050505;
+}
+
+.tactile-btn-signal:hover:not(:disabled) {
+  background-color: #ff7340;
+  border-color: #ff9c75;
+}
+
+.tactile-input {
+  background-color: #121212;
+  border: 1px solid #333333;
+  border-radius: 6px;
+  color: #efece6;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.tactile-input:hover {
+  border-color: #4a4a4a;
+}
+
+.tactile-input:focus {
+  border-color: #f26430;
+  outline: none;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 0.32rem;
+  border: 1px solid #3e3e3e;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #1b1b1b;
+  color: #d6d1c8;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.pill-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1px solid #3c3c3c;
+  background: #141414;
+  padding: 2px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.pill-toggle[data-on='true'] {
+  background: #f26430;
+  border-color: #ff8557;
+}
+
+.pill-toggle-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #efece6;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+.pill-toggle[data-on='true'] .pill-toggle-thumb {
+  transform: translateX(16px);
+  background: #141414;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #313131;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #474747;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

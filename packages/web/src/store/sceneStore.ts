@@ -1,0 +1,376 @@
+import {
+  parseSceneJson,
+  type Constraint,
+  type ModalAnchor,
+  type SceneDiagnostic,
+  type SplitDirection,
+  type ThemeId,
+  type TuiScene,
+  type WidgetNode,
+} from '@tuicraft/core';
+import { produce } from 'immer';
+import { create } from 'zustand';
+import { createDefaultScene } from './defaultScene';
+import {
+  createNewModal,
+  deleteNodeInScene,
+  findFirstWidgetId,
+  findSplitInScene,
+  findWidgetInScene,
+  locateNode,
+  resizeDividerInScene,
+  splitNodeInScene,
+} from './treeOps';
+
+export type RailTab = 'tools' | 'style' | 'tree';
+
+const MAX_HISTORY = 60;
+
+function pushPast(past: TuiScene[], snapshot: TuiScene): TuiScene[] {
+  const next = [...past, snapshot];
+  return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
+}
+
+export interface WidgetPatch {
+  title?: string;
+  titleAlign?: WidgetNode['titleAlign'];
+  border?: WidgetNode['border'];
+  fg?: string;
+  bg?: string;
+  borderColor?: string;
+  focusable?: boolean;
+  kind?: WidgetNode['kind'];
+}
+
+export interface SceneStore {
+  scene: TuiScene;
+  selectedNodeId: string | null;
+  hoveredNodeId: string | null;
+  activeModalId: string | null;
+  railTab: RailTab;
+  showGrid: boolean;
+  showRulers: boolean;
+  zoom: number;
+  commandPaletteOpen: boolean;
+  toast: { message: string; tone: 'info' | 'error' } | null;
+
+  past: TuiScene[];
+  future: TuiScene[];
+
+  // UI state
+  setRailTab: (tab: RailTab) => void;
+  selectNode: (id: string | null) => void;
+  setHoveredNode: (id: string | null) => void;
+  toggleGrid: () => void;
+  toggleRulers: () => void;
+  setZoom: (zoom: number) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
+  showToast: (message: string, tone?: 'info' | 'error') => void;
+  clearToast: () => void;
+
+  // Scene mutations
+  setSceneName: (name: string) => void;
+  setTerminalSize: (width: number, height: number) => void;
+  setTheme: (theme: ThemeId) => void;
+  splitNode: (id: string, direction: SplitDirection) => void;
+  deleteNode: (id: string) => void;
+  updateConstraint: (splitId: string, index: number, constraint: Constraint) => void;
+  nudgeSelectedConstraint: (delta: number) => void;
+  flipSplitDirection: (splitId: string) => void;
+  updateWidget: (id: string, patch: WidgetPatch) => void;
+  addModal: () => void;
+  toggleModalPreview: (modalId: string | null) => void;
+  updateModal: (
+    modalId: string,
+    patch: { name?: string; widthPercent?: number; heightPercent?: number; anchor?: ModalAnchor; dimBackdrop?: boolean },
+  ) => void;
+  importSceneJson: (json: string) => { ok: true } | { ok: false; diagnostics: SceneDiagnostic[] };
+
+  // Live divider dragging (1 undo snapshot per drag)
+  commitSnapshot: () => void;
+  resizeDividerLive: (
+    splitId: string,
+    beforeIndex: number,
+    newBeforeCells: number,
+    pairTotalCells: number,
+    parentUsable: number,
+  ) => void;
+
+  // History
+  undo: () => void;
+  redo: () => void;
+}
+
+const initialScene = createDefaultScene();
+
+export const useSceneStore = create<SceneStore>((set, get) => ({
+  scene: initialScene,
+  selectedNodeId: 'art-stage',
+  hoveredNodeId: null,
+  activeModalId: null,
+  railTab: 'tools',
+  showGrid: false,
+  showRulers: true,
+  zoom: 1,
+  commandPaletteOpen: false,
+  toast: null,
+  past: [],
+  future: [],
+
+  setRailTab: (tab) => set({ railTab: tab }),
+  selectNode: (id) => set({ selectedNodeId: id }),
+  setHoveredNode: (id) => set({ hoveredNodeId: id }),
+  toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
+  toggleRulers: () => set((s) => ({ showRulers: !s.showRulers })),
+  setZoom: (zoom) => set({ zoom: Math.max(0.6, Math.min(2, Math.round(zoom * 10) / 10)) }),
+  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+  showToast: (message, tone = 'info') => set({ toast: { message, tone } }),
+  clearToast: () => set({ toast: null }),
+
+  setSceneName: (name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const prev = get().scene;
+    if (prev.name === trimmed) return;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: produce(prev, (draft) => {
+        draft.name = trimmed;
+      }),
+    }));
+  },
+
+  setTerminalSize: (width, height) => {
+    const prev = get().scene;
+    const w = Math.max(20, Math.min(240, Math.round(width)));
+    const h = Math.max(10, Math.min(80, Math.round(height)));
+    if (prev.width === w && prev.height === h) return;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: produce(prev, (draft) => {
+        draft.width = w;
+        draft.height = h;
+      }),
+    }));
+  },
+
+  setTheme: (theme) => {
+    const prev = get().scene;
+    if (prev.theme === theme) return;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: produce(prev, (draft) => {
+        draft.theme = theme;
+      }),
+    }));
+  },
+
+  splitNode: (id, direction) => {
+    const prev = get().scene;
+    let newId: string | null = null;
+    const next = produce(prev, (draft) => {
+      newId = splitNodeInScene(draft, id, direction);
+    });
+    if (!newId) return;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+      selectedNodeId: newId,
+    }));
+  },
+
+  deleteNode: (id) => {
+    const prev = get().scene;
+    let nextId: string | null = null;
+    const next = produce(prev, (draft) => {
+      nextId = deleteNodeInScene(draft, id);
+    });
+    if (!nextId) return;
+    const activeModalId = get().activeModalId;
+    const stillExists = activeModalId ? next.modals.some((m) => m.id === activeModalId) : false;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+      selectedNodeId: nextId,
+      activeModalId: stillExists ? activeModalId : null,
+    }));
+  },
+
+  updateConstraint: (splitId, index, constraint) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      const split = findSplitInScene(draft, splitId);
+      if (!split || index < 0 || index >= split.constraints.length) return;
+      split.constraints[index] = constraint;
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  nudgeSelectedConstraint: (delta) => {
+    const { scene, selectedNodeId } = get();
+    if (!selectedNodeId) return;
+    const loc = locateNode(scene.root, selectedNodeId);
+    if (!loc || !loc.parentSplit) return;
+    const current = loc.parentSplit.constraints[loc.childIndex];
+    if (!current) return;
+
+    let updated: Constraint;
+    if (current.kind === 'length') {
+      updated = { kind: 'length', value: Math.max(1, current.value + delta) };
+    } else if (current.kind === 'percentage') {
+      updated = { kind: 'percentage', value: Math.max(5, Math.min(95, current.value + delta)) };
+    } else if (current.kind === 'min' || current.kind === 'max') {
+      updated = { kind: current.kind, value: Math.max(1, current.value + delta) };
+    } else {
+      updated = { kind: 'fill', weight: Math.max(1, current.weight + (delta > 0 ? 1 : -1)) };
+    }
+    get().updateConstraint(loc.parentSplit.id, loc.childIndex, updated);
+  },
+
+  flipSplitDirection: (splitId) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      const split = findSplitInScene(draft, splitId);
+      if (!split) return;
+      split.direction = split.direction === 'horizontal' ? 'vertical' : 'horizontal';
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  updateWidget: (id, patch) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      const widget = findWidgetInScene(draft, id);
+      if (!widget) return;
+      if (patch.title !== undefined) widget.title = patch.title;
+      if (patch.titleAlign !== undefined) widget.titleAlign = patch.titleAlign;
+      if (patch.border !== undefined) widget.border = patch.border;
+      if (patch.fg !== undefined) widget.fg = patch.fg;
+      if (patch.bg !== undefined) widget.bg = patch.bg;
+      if (patch.borderColor !== undefined) widget.borderColor = patch.borderColor;
+      if (patch.focusable !== undefined) widget.focusable = patch.focusable;
+      if (patch.kind !== undefined) widget.kind = patch.kind;
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  addModal: () => {
+    const prev = get().scene;
+    let modalId = '';
+    let widgetId = '';
+    const next = produce(prev, (draft) => {
+      const modal = createNewModal(draft);
+      modalId = modal.id;
+      widgetId = modal.root.id;
+      draft.modals.push(modal);
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+      activeModalId: modalId,
+      selectedNodeId: widgetId,
+      railTab: 'style',
+    }));
+  },
+
+  toggleModalPreview: (modalId) => {
+    const current = get().activeModalId;
+    if (modalId === null || current === modalId) {
+      set({ activeModalId: null });
+      return;
+    }
+    const modal = get().scene.modals.find((m) => m.id === modalId);
+    if (!modal) return;
+    set({ activeModalId: modalId, selectedNodeId: modal.root.id });
+  },
+
+  updateModal: (modalId, patch) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      const modal = draft.modals.find((m) => m.id === modalId);
+      if (!modal) return;
+      if (patch.name !== undefined) modal.name = patch.name;
+      if (patch.widthPercent !== undefined) modal.widthPercent = Math.max(10, Math.min(100, patch.widthPercent));
+      if (patch.heightPercent !== undefined) modal.heightPercent = Math.max(10, Math.min(100, patch.heightPercent));
+      if (patch.anchor !== undefined) modal.anchor = patch.anchor;
+      if (patch.dimBackdrop !== undefined) modal.dimBackdrop = patch.dimBackdrop;
+    });
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+    }));
+  },
+
+  importSceneJson: (json) => {
+    const parsed = parseSceneJson(json);
+    if (!parsed.ok) {
+      return { ok: false, diagnostics: parsed.diagnostics };
+    }
+    const prev = get().scene;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: parsed.scene,
+      selectedNodeId: findFirstWidgetId(parsed.scene.root),
+      activeModalId: null,
+      toast: { message: `Imported "${parsed.scene.name}"`, tone: 'info' },
+    }));
+    return { ok: true };
+  },
+
+  commitSnapshot: () => {
+    set((s) => ({
+      past: pushPast(s.past, s.scene),
+      future: [],
+    }));
+  },
+
+  resizeDividerLive: (splitId, beforeIndex, newBeforeCells, pairTotalCells, parentUsable) => {
+    const prev = get().scene;
+    const next = produce(prev, (draft) => {
+      resizeDividerInScene(draft, splitId, beforeIndex, newBeforeCells, pairTotalCells, parentUsable);
+    });
+    set({ scene: next });
+  },
+
+  undo: () => {
+    const { past, future, scene } = get();
+    if (past.length === 0) return;
+    const previous = past[past.length - 1]!;
+    set({
+      scene: previous,
+      past: past.slice(0, -1),
+      future: [scene, ...future],
+    });
+  },
+
+  redo: () => {
+    const { past, future, scene } = get();
+    if (future.length === 0) return;
+    const next = future[0]!;
+    set({
+      scene: next,
+      past: [...past, scene],
+      future: future.slice(1),
+    });
+  },
+}));

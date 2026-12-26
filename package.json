@@ -1,0 +1,17 @@
+{
+  "name": "tuicraft",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Visual Terminal UI (TUI) Studio & Multi-Target Layout Compiler",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
