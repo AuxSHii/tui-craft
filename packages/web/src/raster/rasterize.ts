@@ -253,7 +253,7 @@ function pixelsToAsciiCells(
         continue;
       }
 
-      const ramp = ramps[charset];
+      const ramp = ramps[charset] ?? '.:-=+*#%@';
       const ri = Math.min(ramp.length - 1, Math.floor(norm * ramp.length));
       cells[y * pw + x] = { char: ramp[ri]!, fg };
     }
