@@ -1,80 +1,112 @@
 # tuicraft
 
-Visual Terminal UI (TUI) Studio & Multi-Target Layout Compiler — **Excalidraw for Terminal UIs**.
+**A visual canvas for designing Terminal UIs — and compiling them into clean Rust or Go.**
 
-Design minimalist, poster-grade terminal interfaces directly on a freeform character grid, preview them in a built-in Terminal Test Lab, and compile them deterministically into isolated **Rust (`ratatui`)** and **Go (`bubbletea`)** modules without ever touching your handwritten app code.
+Think of it like Excalidraw, but snapped to a real terminal character grid. Drop text, borders, headers, sliders, lists, tables, sparklines, or images wherever you want on the screen, tweak colors and fonts directly, test how it behaves when resized or degraded to ASCII, and export dedicated UI code without overwriting your app logic.
 
-## Highlights
+No accounts. No backend. Runs completely locally in your browser and from your terminal.
 
-- **Freeform Character-Grid Studio (`packages/web`)** — Pure dark void, floating toolbar, direct click-to-place, drag-to-move, 4-corner resize handles, inline double-click text editing, layer z-order, undo/redo, and zero backend servers.
-- **Modular TUI Elements** — Box frames, horizontal/vertical lines, Text, **Banner / Hero Wordmarks**, Player Sliders (`dot`, `line`, `bar`, `shade`, `segmented`, `[=>]`, `EQ`), Lists (`arrow`, `bar`, `dot`, `numbered`), Tables (`lined`, `striped`, `compact`), Tabs (`underline`, `pill`, `bracket`, `slash`), Search Inputs (`prompt`, `slash`, `pill`, `cursor`), Badges (`solid`, `outline`, `dot`, `bracket`, `arrow`), Status Bars (`powerline`, `chips`, `vim`, `minimal`), Sparklines (`blocks`, `thin`, `braille`, `dots`), and PNG/SVG Image Art.
-- **Authentic Typography & TrueColor Palette** —
-  - **12 offline FIGlet ASCII fonts** (`NV Script`, `Georgia Serif`, `Roman Editorial`, `Fraktur Gothic`, `Handwritten Script`, `Italic Cursive`, `Bell Serif`, `Slant`, `ANSI Shadow`, `Doom`, `Standard`, `Small`) that scale smoothly inside their frame when resized.
-  - **Unicode box-line & block headers** (`Line`, `Double`, `Solid`, `Shadow`, `Spaced`, `// Tag`, `Rule`, `Framed`).
-  - **Braille (`⣿`) & Half-Block (`▀`)** supersampled raster engine with horizontal 2-color gradients.
-  - **18 curated TrueColor swatches + custom `#RRGGBB` picker** for foreground, fill, and canvas background.
-- **Terminal Test Lab (`Test`)** — Draggable corner resize + `60×20` / `80×24` / `120×36` / `200×50` presets, live `Tab` / `j` / `k` / `h` / `l` keyboard navigation, `TrueColor` / `256-color` / `16-color` / `ASCII` degradation, and `Normal` / `Empty` / `Overflow` stress testing.
-- **Animation Strip (`Animate`)** — Frame-by-frame ASCII/Braille sprite editor with presets (`Spinner`, `Wave`, `Pulse`, `Blinker`), FPS control, and static frame array export to both Rust and Go.
-- **4 Starter Blueprints** — `Minimal Player`, `System Monitor`, `Notes Workspace`, `Log Viewer`, plus `New blank canvas`.
-- **Portable & Offline-First** — `.tui.json` import/export, `lz-string` URL-hash sharing, File System Access API local folder sync (`Ctrl+S`), and downloadable **Runnable Starter ZIPs** (`jszip`).
+<!-- Drop a screenshot at docs/studio-preview.png and uncomment the line below -->
+<!-- ![tuicraft studio preview](docs/studio-preview.png) -->
 
-## Architecture
+---
 
-```text
-.tui.json (versioned Zod IR)
-        │
-        ▼
-  @tuicraft/core     (zero React/DOM: IR, 4-pass constraint solver, CellBuffer, widgets, codegen)
-     ├── @tuicraft/web   (Vite + React + HTML5 Canvas Studio)
-     └── @tuicraft/cli   (tuicraft build / --watch)
-        │
-        ├── ui_generated.rs  (Rust / ratatui: UiState, UiAction, render_ui)
-        └── ui_generated.go  (Go / bubbletea: UiState, UiAction, RenderUI)
-```
+## Why build this?
+
+Most terminal UIs are still built blind: tweak a layout constraint, compile, resize the window, notice something clipped, repeat. Visual builders usually make it worse by giving you a one-way export — the second you wire real logic into the generated file, you can never go back to the editor without losing your work.
+
+`tuicraft` keeps the layout in a portable `.tui.json` file and compiles it into a single isolated module (`ui_generated.rs` or `ui_generated.go`). Your business logic stays in `main.rs` or `main.go`, so you can redesign the screen and re-export as many times as you want.
+
+---
+
+## What you can do with it
+
+- **Design freely on a character grid** — Click any tool, place it anywhere, drag to move, grab any corner to resize, nudge cell-by-cell with arrow keys, double-click text to edit directly on the canvas, and undo/redo freely.
+- **Play with real terminal typography** — Choose from 12 offline FIGlet character fonts (including *NV Script*, *Georgia Serif*, *Roman Editorial*, *Fraktur Gothic*, *Handwritten Script*, *Italic Cursive*, *Slant*, *ANSI Shadow*, and *Doom*) that rescale smoothly inside their box, crisp Unicode box-line headers, or supersampled Braille (`⣿`) and Half-Block (`▀`) banners with two-color gradients.
+- **Drop in modular building blocks** — Frames, horizontal/vertical rules, text, hero banners, player/progress sliders (*dot*, *line*, *bar*, *shade*, *segmented*, `[=>]`, *EQ*), lists, tables, tabs, search inputs, badges/chips, status bars (*powerline*, *chips*, *vim*, *minimal*), sparklines, and PNG/SVG image art.
+- **Pick any color** — 18 curated swatches plus a full TrueColor `#RRGGBB` picker for foreground ink, fills, and canvas background.
+- **Test before writing code** — Open **Test** to resize the terminal live (or snap to `60×20`, `80×24`, `120×36`, `200×50`), cycle focus with `Tab`, scroll lists and sliders with `j`/`k`/`h`/`l`, downgrade colors to `256`, `16`, or `ASCII`, and flip mock data between *Normal*, *Empty*, and *Overflow*.
+- **Animate small sprites** — Open **Animate** to edit frame-by-frame ASCII/Braille spinners or waveforms, adjust FPS, preview live, and export them straight into your Rust or Go module as static arrays.
+- **Start fast or blank** — Start from an empty frame or open one of four built-in templates: *Minimal Player*, *System Monitor*, *Notes Workspace*, and *Log Viewer*.
+- **Share and sync** — Copy a compressed share link (stored entirely in the URL hash), download a drop-in module or a complete runnable starter ZIP, or connect a local project folder (Chrome/Edge) so `Ctrl+S` writes `layout.tui.json`, `ui_generated.rs`, and `ui_generated.go` straight to disk.
+
+<!-- Drop additional screenshots/GIFs here -->
+<!-- ![Test Lab resizing and ASCII mode](docs/test-lab.png) -->
+<!-- ![ASCII wordmark fonts](docs/banner-fonts.png) -->
+<!-- ![Generated Rust and Go code drawer](docs/code-drawer.png) -->
+
+---
 
 ## Quickstart
 
+Requires **Node.js 20+**.
+
 ```bash
+git clone https://github.com/AuxSHii/tui-craft.git
+cd tui-craft
 npm install
 npm run build
-npm test
 npm --workspace @tuicraft/web run dev
 ```
 
-Open `http://localhost:5173`. Press `?` anytime for the full keyboard shortcut reference.
+Open `http://localhost:5173`. Press `?` inside the editor anytime for the keyboard shortcuts sheet.
 
-## CLI Usage
+---
+
+## Exporting to Rust & Go
+
+Click **Code** in the top-right corner of the editor to switch between **Rust (`ratatui`)** and **Go (`bubbletea`)**:
+
+- **Copy** or **Download module** for a drop-in `ui_generated.rs` / `ui_generated.go`
+- **Starter ZIP** for a complete project (`Cargo.toml` + `src/main.rs` + `src/ui_generated.rs`, or `go.mod` + `main.go` + `ui_generated.go`) plus your `.tui.json` scene
+
+Every generated module exposes the same three pieces:
+- `UiState` — runtime state (selected index, active tab, slider value, search query, animation tick)
+- `UiAction` — enum/constants for app actions
+- `render_ui` / `RenderUI` — pure drawing function matching your canvas cell-for-cell
+
+### CLI compiler
+
+Compile `.tui.json` files from a terminal, Makefile, or watch loop:
 
 ```bash
-# Compile to Rust (ratatui)
+# Rust (ratatui)
 node packages/cli/dist/index.js build layout.tui.json --target ratatui --out src/ui_generated.rs
 
-# Compile to Go (bubbletea) with watch mode
+# Go (bubbletea), rebuilding automatically on save
 node packages/cli/dist/index.js build layout.tui.json --target bubbletea --out ui_generated.go --watch
 ```
 
-## Verification Pipeline
+---
 
-Generate and compile-verify all 4 starter blueprints against `verification/go-check` and `verification/rust-check`:
+## Development & checks
 
 ```bash
-node scripts/generate-verification.mjs player
+npm run typecheck   # Builds @tuicraft/core, then checks core, cli, and web
+npm test            # Runs Vitest suite in @tuicraft/core
+npm run build       # Builds all workspaces
+```
+
+To compile-verify the generated Go and Rust files for any starter template:
+
+```bash
+node scripts/generate-verification.mjs player   # player | monitor | notes | logs
 (cd verification/go-check && go vet ./... && go build .)
 (cd verification/rust-check && cargo check)
 ```
 
-GitHub Actions (`.github/workflows/verify.yml`) runs typechecks, Vitest unit tests, workspace builds, and compiles all 4 blueprints for both Go and Rust on every push to `main`.
+GitHub Actions (`.github/workflows/verify.yml`) runs these checks across all four templates on every push to `main`.
 
-## Workspace Layout
+### Project layout
 
 ```text
 packages/
-  core/          Pure TypeScript engine (IR, constraint solver, CellBuffer, widgets, codegen)
-  web/           Minimal dark Excalidraw-style visual studio
-  cli/           Node CLI compiler (build + --watch)
+  core/          Pure TypeScript engine (schema, layout solver, CellBuffer, renderers, codegen)
+  web/           Browser canvas studio (React, Vite, Tailwind, Zustand)
+  cli/           Local compiler CLI (build + --watch)
 verification/
-  go-check/      Go compile verification harness
-  rust-check/    Rust / ratatui compile verification harness
+  go-check/      Go compile harness
+  rust-check/    Rust / ratatui compile harness
 scripts/
   generate-verification.mjs
 ```
