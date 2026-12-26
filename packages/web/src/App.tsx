@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
 import { CanvasViewport } from './components/CanvasViewport';
 import { CommandPalette } from './components/CommandPalette';
-import { StudioRail } from './components/StudioRail';
+import { IconRail } from './components/IconRail';
+import { InspectorPanel } from './components/InspectorPanel';
+import { LibraryPanel } from './components/LibraryPanel';
 import { TopBar } from './components/TopBar';
 import { useSceneStore } from './store/sceneStore';
 
@@ -23,7 +25,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(clearToast, 3200);
+    const timer = window.setTimeout(clearToast, 2800);
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
 
@@ -101,21 +103,23 @@ export const App: React.FC = () => {
   ]);
 
   return (
-    <div className="h-screen w-screen bg-desk px-3 pt-1.5 pb-3 flex flex-col gap-1.5 overflow-hidden text-ink">
+    <div className="h-screen w-screen bg-chrome flex flex-col overflow-hidden text-ink">
       <TopBar />
-      <main className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
-        <StudioRail />
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        <IconRail />
+        <LibraryPanel />
         <CanvasViewport />
-      </main>
+        <InspectorPanel />
+      </div>
       <CommandPalette />
 
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-lg border text-xs font-medium shadow-[2px_3px_0_#000] ${
+          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-md border text-[12px] font-medium ${
             toast.tone === 'error'
-              ? 'bg-[#2a1714] border-[#b8462a] text-[#ffb9a6]'
-              : 'bg-panel border-frameHi text-ink'
+              ? 'bg-[#2a1919] border-[#663131] text-[#fca5a5]'
+              : 'bg-[#222222] border-[#383838] text-ink'
           }`}
         >
           {toast.message}

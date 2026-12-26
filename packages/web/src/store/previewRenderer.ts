@@ -112,9 +112,35 @@ function drawWidgetPreview(
       break;
     }
 
+    case 'table': {
+      const cols = readStringArrayProp(widget, scene, 'columns');
+      const headers = cols.length > 0 ? cols : ['Col 1', 'Col 2', 'Col 3'];
+      const rows = readStringArrayProp(widget, scene, 'rows');
+      const colW = Math.max(4, Math.floor(inner.width / headers.length));
+      headers.forEach((h, i) => {
+        buffer.drawText(inner.x + i * colW, inner.y, h, colW - 1, {
+          fg: theme.accent,
+          bg,
+          bold: true,
+        });
+      });
+      for (let r = 0; r < rows.length && r + 1 < inner.height; r++) {
+        const parts = rows[r]!.split('|').map((p) => p.trim());
+        parts.forEach((val, i) => {
+          if (i >= headers.length) return;
+          buffer.drawText(inner.x + i * colW, inner.y + 1 + r, val, colW - 1, {
+            fg: r === 0 ? theme.selectionFg : fg,
+            bg: r === 0 ? theme.selectionBg : bg,
+          });
+        });
+      }
+      break;
+    }
+
     case 'sparkline': {
       const values = readNumberArrayProp(widget, scene, 'data');
-      const maxVal = typeof widget.props['maxValue'] === 'number' ? widget.props['maxValue'] : Math.max(1, ...values);
+      const maxVal =
+        typeof widget.props['maxValue'] === 'number' ? widget.props['maxValue'] : Math.max(1, ...values);
       const col = widget.fg ?? theme.accentAlt;
       const shown = values.slice(-inner.width);
       for (let i = 0; i < shown.length; i++) {
@@ -158,7 +184,7 @@ function drawWidgetPreview(
         const over = px - inner.x < filled;
         buffer.set(px, rowY, {
           char: text[i]!,
-          fg: over ? '#111111' : theme.fg,
+          fg: over ? '#ffffff' : theme.fg,
           bg: over ? fillCol : bg,
           bold: true,
         });
@@ -214,15 +240,24 @@ function drawWidgetPreview(
         widget.props['align'] === 'center' || widget.props['align'] === 'right'
           ? widget.props['align']
           : 'left';
+      const bold = widget.bold === true || widget.props['bold'] === true;
+      const italic = widget.props['italic'] === true;
+      const underline = widget.props['underline'] === true;
       const lines = content.split('\n');
       for (let i = 0; i < lines.length && i < inner.height; i++) {
-        buffer.drawText(inner.x, inner.y + i, lines[i]!, inner.width, { fg, bg }, align);
+        buffer.drawText(
+          inner.x,
+          inner.y + i,
+          lines[i]!,
+          inner.width,
+          { fg, bg, bold, italic, underline },
+          align,
+        );
       }
       break;
     }
 
     case 'raster_art': {
-      // Phase 2 crisp poster preview frame (Phase 3 replaces with live Half-Block & Braille rasterizer!)
       const text = typeof widget.props['text'] === 'string' ? widget.props['text'] : 'tuicraft';
       const sub = typeof widget.props['subtitle'] === 'string' ? widget.props['subtitle'] : '';
       const midY = inner.y + Math.floor(inner.height / 2);
@@ -230,7 +265,7 @@ function drawWidgetPreview(
       buffer.drawText(
         inner.x,
         midY - (sub ? 1 : 0),
-        `[ ${text.toUpperCase()} ]`,
+        text.toUpperCase(),
         inner.width,
         { fg: widget.fg ?? theme.accent, bg: theme.surface, bold: true },
         'center',
@@ -249,16 +284,11 @@ function drawWidgetPreview(
     }
 
     default: {
-      const content = typeof widget.props['content'] === 'string' ? widget.props['content'] : `${widget.kind} pane`;
-      const midY = inner.y + Math.floor((inner.height - 1) / 2);
-      buffer.drawText(
-        inner.x,
-        midY,
-        content,
-        inner.width,
-        { fg: theme.muted, bg, italic: true },
-        'center',
-      );
+      const content = typeof widget.props['content'] === 'string' ? widget.props['content'] : '';
+      if (content) {
+        const midY = inner.y + Math.floor((inner.height - 1) / 2);
+        buffer.drawText(inner.x, midY, content, inner.width, { fg: theme.muted, bg }, 'center');
+      }
       break;
     }
   }
@@ -280,9 +310,7 @@ export function renderPreviewFrame(scene: TuiScene, activeModalId: string | null
     const found = scene.modals.find((m) => m.id === activeModalId) ?? null;
     if (found) {
       activeModal = found;
-      if (found.dimBackdrop) {
-        buffer.dimRect(area, 0.42);
-      }
+      if (found.dimBackdrop) buffer.dimRect(area, 0.42);
       modalRect = resolveModalRect(found, area);
       const b = found.root.border === 'none' ? 0 : 1;
       const pad = found.root.padding ?? { top: 0, right: 0, bottom: 0, left: 0 };

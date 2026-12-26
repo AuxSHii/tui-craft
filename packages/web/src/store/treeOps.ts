@@ -5,6 +5,7 @@ import type {
   SplitDirection,
   SplitNode,
   TuiScene,
+  WidgetKind,
   WidgetNode,
 } from '@tuicraft/core';
 
@@ -13,6 +14,8 @@ export function nextNodeId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${Date.now().toString(36).slice(-4)}-${idCounter}`;
 }
+
+export type DropZone = 'left' | 'right' | 'top' | 'bottom' | 'center';
 
 export interface NodeLocation {
   node: LayoutNode;
@@ -58,62 +61,191 @@ export function findSplitInScene(scene: TuiScene, id: string): SplitNode | null 
   return loc && loc.node.type === 'split' ? loc.node : null;
 }
 
-export function createBlankWidget(title: string): WidgetNode {
-  return {
-    id: nextNodeId('pane'),
-    type: 'widget',
-    kind: 'block',
-    title,
-    titleAlign: 'left',
-    border: 'rounded',
-    focusable: false,
-    props: {
-      content: 'Select Style tab to tweak border, title & constraint',
-    },
-  };
+export function createWidgetPreset(kind: WidgetKind): WidgetNode {
+  const id = nextNodeId(kind);
+  switch (kind) {
+    case 'text':
+      return {
+        id,
+        type: 'widget',
+        kind: 'text',
+        title: 'Text',
+        titleAlign: 'left',
+        border: 'none',
+        focusable: false,
+        padding: { top: 1, right: 2, bottom: 1, left: 2 },
+        props: { content: 'Headline Text', align: 'left' },
+      };
+    case 'raster_art':
+      return {
+        id,
+        type: 'widget',
+        kind: 'raster_art',
+        title: 'Art',
+        titleAlign: 'left',
+        border: 'rounded',
+        fg: '#60a5fa',
+        focusable: false,
+        props: { source: 'text', renderMode: 'braille', text: 'tuicraft', subtitle: 'Display typography' },
+      };
+    case 'list':
+      return {
+        id,
+        type: 'widget',
+        kind: 'list',
+        title: 'List',
+        titleAlign: 'left',
+        border: 'rounded',
+        focusable: true,
+        props: {
+          items: ['Overview', 'Analytics', 'Deployments', 'Settings'],
+          selectedIndex: 0,
+          highlightSymbol: '▸ ',
+        },
+      };
+    case 'table':
+      return {
+        id,
+        type: 'widget',
+        kind: 'table',
+        title: 'Table',
+        titleAlign: 'left',
+        border: 'rounded',
+        focusable: true,
+        props: {
+          columns: ['Name', 'Status', 'CPU'],
+          rows: ['api-1 | running | 14%', 'worker | idle | 2%'],
+        },
+      };
+    case 'gauge':
+      return {
+        id,
+        type: 'widget',
+        kind: 'gauge',
+        title: 'Progress',
+        titleAlign: 'left',
+        border: 'rounded',
+        fg: '#3b82f6',
+        focusable: false,
+        props: { label: 'Build', percent: 68, showPercentage: true },
+      };
+    case 'sparkline':
+      return {
+        id,
+        type: 'widget',
+        kind: 'sparkline',
+        title: 'Activity',
+        titleAlign: 'left',
+        border: 'rounded',
+        fg: '#a78bfa',
+        focusable: false,
+        props: { data: [14, 28, 46, 38, 64, 82, 58, 71, 90, 62, 48, 76], maxValue: 100 },
+      };
+    case 'tabs':
+      return {
+        id,
+        type: 'widget',
+        kind: 'tabs',
+        title: '',
+        titleAlign: 'left',
+        border: 'rounded',
+        focusable: true,
+        props: { tabs: ['Home', 'Logs', 'Config'] },
+      };
+    case 'statusbar':
+      return {
+        id,
+        type: 'widget',
+        kind: 'statusbar',
+        title: '',
+        titleAlign: 'left',
+        border: 'none',
+        focusable: false,
+        props: {
+          hints: [
+            { key: 'j/k', label: 'Move' },
+            { key: 'Enter', label: 'Open' },
+            { key: 'q', label: 'Quit' },
+          ],
+        },
+      };
+    case 'animation':
+      return {
+        id,
+        type: 'widget',
+        kind: 'animation',
+        title: 'Sprite',
+        titleAlign: 'left',
+        border: 'rounded',
+        focusable: false,
+        props: { frames: ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧'], content: '⠋ Loading…' },
+      };
+    case 'block':
+    default:
+      return {
+        id,
+        type: 'widget',
+        kind: 'block',
+        title: 'Box',
+        titleAlign: 'left',
+        border: 'rounded',
+        focusable: false,
+        props: { content: '' },
+      };
+  }
 }
 
-export function splitNodeInScene(
+export function insertWidgetAtZone(
   scene: TuiScene,
   targetId: string,
-  direction: SplitDirection,
+  kind: WidgetKind,
+  zone: DropZone,
 ): string | null {
   const loc = locateNode(scene.root, targetId);
   if (!loc) return null;
 
-  const fresh = createBlankWidget(direction === 'horizontal' ? 'New Column' : 'New Row');
-
-  // If parent split already matches direction, insert a sibling cleanly
-  if (loc.parentSplit && loc.parentSplit.direction === direction) {
-    const parent = loc.parentSplit;
-    const current = parent.constraints[loc.childIndex]!;
-    let nextConstraint: Constraint = { kind: 'fill', weight: 1 };
-
-    if (current.kind === 'percentage') {
-      const firstHalf = Math.max(10, Math.floor(current.value / 2));
-      parent.constraints[loc.childIndex] = { kind: 'percentage', value: firstHalf };
-      nextConstraint = { kind: 'percentage', value: Math.max(10, current.value - firstHalf) };
-    } else if (current.kind === 'length') {
-      const firstHalf = Math.max(3, Math.floor(current.value / 2));
-      parent.constraints[loc.childIndex] = { kind: 'length', value: firstHalf };
-      nextConstraint = { kind: 'length', value: Math.max(3, current.value - firstHalf) };
+  if (zone === 'center' && loc.node.type === 'widget') {
+    const fresh = createWidgetPreset(kind);
+    // Preserve id so selection stays locked cleanly
+    fresh.id = loc.node.id;
+    if (!loc.parentSplit) {
+      scene.root = fresh;
+    } else {
+      loc.parentSplit.children[loc.childIndex] = fresh;
     }
-
-    parent.children.splice(loc.childIndex + 1, 0, fresh);
-    parent.constraints.splice(loc.childIndex + 1, 0, nextConstraint);
     return fresh.id;
   }
 
-  // Otherwise wrap target node inside a new SplitNode
+  const direction: SplitDirection = zone === 'left' || zone === 'right' ? 'horizontal' : 'vertical';
+  const insertBefore = zone === 'left' || zone === 'top';
+  const fresh = createWidgetPreset(kind);
+
+  const defaultConstraint: Constraint =
+    kind === 'statusbar'
+      ? { kind: 'length', value: 1 }
+      : kind === 'tabs' || kind === 'gauge'
+        ? { kind: 'length', value: 3 }
+        : { kind: 'fill', weight: 1 };
+
+  if (loc.parentSplit && loc.parentSplit.direction === direction) {
+    const parent = loc.parentSplit;
+    const insertIdx = insertBefore ? loc.childIndex : loc.childIndex + 1;
+    parent.children.splice(insertIdx, 0, fresh);
+    parent.constraints.splice(insertIdx, 0, defaultConstraint);
+    return fresh.id;
+  }
+
+  const children = insertBefore ? [fresh, loc.node] : [loc.node, fresh];
+  const constraints: Constraint[] = insertBefore
+    ? [defaultConstraint, { kind: 'fill', weight: 1 }]
+    : [{ kind: 'fill', weight: 1 }, defaultConstraint];
+
   const wrapper: SplitNode = {
     id: nextNodeId('split'),
     type: 'split',
     direction,
-    constraints: [
-      { kind: 'fill', weight: 1 },
-      { kind: 'fill', weight: 1 },
-    ],
-    children: [loc.node, fresh],
+    constraints,
+    children,
   };
 
   if (!loc.parentSplit) {
@@ -121,8 +253,20 @@ export function splitNodeInScene(
   } else {
     loc.parentSplit.children[loc.childIndex] = wrapper;
   }
-
   return fresh.id;
+}
+
+export function splitNodeInScene(
+  scene: TuiScene,
+  targetId: string,
+  direction: SplitDirection,
+): string | null {
+  return insertWidgetAtZone(
+    scene,
+    targetId,
+    'block',
+    direction === 'horizontal' ? 'right' : 'bottom',
+  );
 }
 
 export function deleteNodeInScene(scene: TuiScene, targetId: string): string | null {
@@ -133,7 +277,7 @@ export function deleteNodeInScene(scene: TuiScene, targetId: string): string | n
   }
 
   const loc = locateNode(scene.root, targetId);
-  if (!loc || !loc.parentSplit) return null; // Never delete the sole root node
+  if (!loc || !loc.parentSplit) return null;
 
   const parent = loc.parentSplit;
   parent.children.splice(loc.childIndex, 1);
@@ -209,8 +353,8 @@ export function createNewModal(scene: TuiScene): ModalLayer {
   return {
     id: nextNodeId('modal'),
     name: `Modal ${idx}`,
-    widthPercent: 52,
-    heightPercent: 44,
+    widthPercent: 48,
+    heightPercent: 42,
     anchor: 'center',
     dimBackdrop: true,
     visibleBind: bindKey,
@@ -218,13 +362,13 @@ export function createNewModal(scene: TuiScene): ModalLayer {
       id: nextNodeId('modal-pane'),
       type: 'widget',
       kind: 'text',
-      title: `Overlay ${idx}`,
+      title: `Dialog ${idx}`,
       titleAlign: 'center',
-      border: 'double',
+      border: 'rounded',
       focusable: false,
       padding: { top: 1, right: 2, bottom: 1, left: 2 },
       props: {
-        content: 'Adjust overlay size, anchor,\nborder, and title in the Style tab.',
+        content: 'Edit dialog content, size,\nand border on the right.',
         align: 'center',
       },
     },

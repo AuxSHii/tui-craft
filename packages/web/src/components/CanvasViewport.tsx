@@ -1,20 +1,27 @@
-import { isBoxDrawingChar, type LayoutDivider, type Rect } from '@tuicraft/core';
+import { isBoxDrawingChar, type LayoutDivider, type Rect, type WidgetKind } from '@tuicraft/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { renderPreviewFrame } from '../store/previewRenderer';
 import { useSceneStore } from '../store/sceneStore';
+import type { DropZone } from '../store/treeOps';
 import { drawBoxGlyph } from './canvasBox';
 
-const RULER_LEFT = 28;
-const RULER_TOP = 20;
+const RULER_LEFT = 24;
+const RULER_TOP = 18;
 const BASE_FONT_SIZE = 13;
 const DIVIDER_HIT_PX = 6;
-const SIGNAL = '#f26430';
+const SELECT_BLUE = '#3b82f6';
 
 interface DragState {
   divider: LayoutDivider;
   startPointer: number;
   initBeforeCells: number;
   pairTotalCells: number;
+}
+
+interface DropHover {
+  targetId: string;
+  rect: Rect;
+  zone: DropZone;
 }
 
 function hitRect(
@@ -29,6 +36,29 @@ function hitRect(
   const rx = ox + rect.x * cellW;
   const ry = oy + rect.y * cellH;
   return px >= rx && px < rx + rect.width * cellW && py >= ry && py < ry + rect.height * cellH;
+}
+
+function computeDropZone(
+  px: number,
+  py: number,
+  rect: Rect,
+  cellW: number,
+  cellH: number,
+  ox: number,
+  oy: number,
+): DropZone {
+  const rx = ox + rect.x * cellW;
+  const ry = oy + rect.y * cellH;
+  const rw = Math.max(1, rect.width * cellW);
+  const rh = Math.max(1, rect.height * cellH);
+  const u = (px - rx) / rw;
+  const v = (py - ry) / rh;
+
+  if (u < 0.24) return 'left';
+  if (u > 0.76) return 'right';
+  if (v < 0.24) return 'top';
+  if (v > 0.76) return 'bottom';
+  return 'center';
 }
 
 export const CanvasViewport: React.FC = () => {
@@ -46,8 +76,10 @@ export const CanvasViewport: React.FC = () => {
   const setHoveredNode = useSceneStore((s) => s.setHoveredNode);
   const commitSnapshot = useSceneStore((s) => s.commitSnapshot);
   const resizeDividerLive = useSceneStore((s) => s.resizeDividerLive);
+  const insertWidget = useSceneStore((s) => s.insertWidget);
 
   const [hoveredDivider, setHoveredDivider] = useState<LayoutDivider | null>(null);
+  const [dropHover, setDropHover] = useState<DropHover | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
   const metrics = useMemo(() => {
@@ -85,17 +117,16 @@ export const CanvasViewport: React.FC = () => {
     const { cellW, cellH, fontSize } = metrics;
     const { buffer, layout, modalRect, activeModal } = frame;
 
-    // Neutral dark drafting frame
-    ctx.fillStyle = '#151515';
+    ctx.fillStyle = '#111111';
     ctx.fillRect(0, 0, totalW, totalH);
 
-    // Optional coordinate rulers
+    // Whisper-thin rulers flush along top and left
     if (showRulers) {
-      ctx.fillStyle = '#181818';
+      ctx.fillStyle = '#111111';
       ctx.fillRect(0, 0, totalW, originY);
       ctx.fillRect(0, 0, originX, totalH);
 
-      ctx.strokeStyle = '#2b2b2b';
+      ctx.strokeStyle = '#242424';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, originY - 0.5);
@@ -104,30 +135,30 @@ export const CanvasViewport: React.FC = () => {
       ctx.lineTo(originX - 0.5, totalH);
       ctx.stroke();
 
-      ctx.font = '10px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = '#75716a';
+      ctx.font = '9px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = '#5f5f5f';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
 
       for (let x = 0; x <= scene.width; x += 10) {
         const px = originX + x * cellW;
-        if (x < scene.width) ctx.fillText(String(x), px + 3, originY / 2);
-        ctx.fillStyle = '#3d3d3d';
-        ctx.fillRect(px, originY - 4, 1, 4);
-        ctx.fillStyle = '#75716a';
+        if (x < scene.width) ctx.fillText(String(x), px + 2, originY / 2);
+        ctx.fillStyle = '#333333';
+        ctx.fillRect(px, originY - 3, 1, 3);
+        ctx.fillStyle = '#5f5f5f';
       }
 
       ctx.textAlign = 'right';
       for (let y = 0; y < scene.height; y += 5) {
         const py = originY + y * cellH;
-        ctx.fillText(String(y), originX - 5, py + cellH / 2);
-        ctx.fillStyle = '#3d3d3d';
-        ctx.fillRect(originX - 4, py + Math.floor(cellH / 2), 4, 1);
-        ctx.fillStyle = '#75716a';
+        ctx.fillText(String(y), originX - 4, py + cellH / 2);
+        ctx.fillStyle = '#333333';
+        ctx.fillRect(originX - 3, py + Math.floor(cellH / 2), 3, 1);
+        ctx.fillStyle = '#5f5f5f';
       }
     }
 
-    // Pass 1: cell backgrounds
+    // Backgrounds
     for (let y = 0; y < buffer.height; y++) {
       const py = originY + y * cellH;
       for (let x = 0; x < buffer.width; x++) {
@@ -137,9 +168,9 @@ export const CanvasViewport: React.FC = () => {
       }
     }
 
-    // Optional faint character grid
+    // Optional faint grid
     if (showGrid) {
-      ctx.strokeStyle = 'rgba(239, 236, 230, 0.05)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 1; x < buffer.width; x++) {
@@ -155,7 +186,7 @@ export const CanvasViewport: React.FC = () => {
       ctx.stroke();
     }
 
-    // Pass 2: custom vector box-drawing + monospace glyphs
+    // Vector box-drawing + monospace text glyphs
     const regularFont = `${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
     const boldFont = `600 ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
     const italicFont = `italic ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
@@ -190,37 +221,61 @@ export const CanvasViewport: React.FC = () => {
     }
 
     // Subtle hover outline
-    if (hoveredNodeId && hoveredNodeId !== selectedNodeId) {
+    if (hoveredNodeId && hoveredNodeId !== selectedNodeId && !dropHover) {
       const hp = layout.widgetMap.get(hoveredNodeId);
       if (hp) {
-        ctx.strokeStyle = 'rgba(242, 100, 48, 0.45)';
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
         ctx.lineWidth = 1;
-        ctx.setLineDash([4, 3]);
         ctx.strokeRect(
           originX + hp.rect.x * cellW + 0.5,
           originY + hp.rect.y * cellH + 0.5,
           hp.rect.width * cellW - 1,
           hp.rect.height * cellH - 1,
         );
-        ctx.setLineDash([]);
       }
     }
 
-    // Selected widget or modal outline + Signal Orange dimension badge
+    // Active drag-and-drop insertion zone highlight
+    if (dropHover) {
+      const { rect, zone } = dropHover;
+      const rx = originX + rect.x * cellW;
+      const ry = originY + rect.y * cellH;
+      const rw = rect.width * cellW;
+      const rh = rect.height * cellH;
+
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.16)';
+      ctx.strokeStyle = SELECT_BLUE;
+      ctx.lineWidth = 2;
+
+      if (zone === 'center') {
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
+      } else if (zone === 'left') {
+        ctx.fillRect(rx, ry, rw * 0.35, rh);
+        ctx.fillStyle = SELECT_BLUE;
+        ctx.fillRect(rx, ry, 3, rh);
+      } else if (zone === 'right') {
+        ctx.fillRect(rx + rw * 0.65, ry, rw * 0.35, rh);
+        ctx.fillStyle = SELECT_BLUE;
+        ctx.fillRect(rx + rw - 3, ry, 3, rh);
+      } else if (zone === 'top') {
+        ctx.fillRect(rx, ry, rw, rh * 0.35);
+        ctx.fillStyle = SELECT_BLUE;
+        ctx.fillRect(rx, ry, rw, 3);
+      } else {
+        ctx.fillRect(rx, ry + rh * 0.65, rw, rh * 0.35);
+        ctx.fillStyle = SELECT_BLUE;
+        ctx.fillRect(rx, ry + rh - 3, rw, 3);
+      }
+    }
+
+    // Clean Figma/Swiftsite selection rectangle with 4 circular corner handles
     let selRect: Rect | null = null;
-    let selLabel = '';
-    if (selectedNodeId) {
+    if (selectedNodeId && !dropHover) {
       const sw = layout.widgetMap.get(selectedNodeId);
-      if (sw) {
-        selRect = sw.rect;
-        selLabel = `${sw.widget.title || sw.widget.kind}  ${sw.rect.width}×${sw.rect.height}`;
-      } else if (
-        activeModal &&
-        modalRect &&
-        (selectedNodeId === activeModal.root.id || selectedNodeId === activeModal.id)
-      ) {
+      if (sw) selRect = sw.rect;
+      else if (activeModal && modalRect && (selectedNodeId === activeModal.root.id || selectedNodeId === activeModal.id)) {
         selRect = modalRect;
-        selLabel = `${activeModal.name}  ${modalRect.width}×${modalRect.height}`;
       }
     }
 
@@ -230,39 +285,31 @@ export const CanvasViewport: React.FC = () => {
       const sw = selRect.width * cellW;
       const sh = selRect.height * cellH;
 
-      ctx.strokeStyle = SIGNAL;
+      ctx.strokeStyle = SELECT_BLUE;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(sx + 0.75, sy + 0.75, sw - 1.5, sh - 1.5);
 
-      // Corner hardware ticks
-      const tick = 6;
-      ctx.fillStyle = SIGNAL;
-      ctx.fillRect(sx - 1, sy - 1, tick, 2);
-      ctx.fillRect(sx - 1, sy - 1, 2, tick);
-      ctx.fillRect(sx + sw - tick + 1, sy - 1, tick, 2);
-      ctx.fillRect(sx + sw - 1, sy - 1, 2, tick);
-      ctx.fillRect(sx - 1, sy + sh - 1, tick, 2);
-      ctx.fillRect(sx - 1, sy + sh - tick + 1, 2, tick);
-      ctx.fillRect(sx + sw - tick + 1, sy + sh - 1, tick, 2);
-      ctx.fillRect(sx + sw - 1, sy + sh - tick + 1, 2, tick);
-
-      ctx.font = '600 9.5px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
-      const labelW = ctx.measureText(selLabel).width + 10;
-      const pillH = 14;
-      const pillX = Math.max(originX, sx + sw - labelW);
-      const pillY = sy >= originY + pillH ? sy - pillH : sy + 2;
-      ctx.fillStyle = SIGNAL;
-      ctx.fillRect(pillX, pillY, labelW, pillH);
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(selLabel, pillX + 5, pillY + pillH / 2 + 0.5);
+      const corners: Array<[number, number]> = [
+        [sx + 0.75, sy + 0.75],
+        [sx + sw - 0.75, sy + 0.75],
+        [sx + 0.75, sy + sh - 0.75],
+        [sx + sw - 0.75, sy + sh - 0.75],
+      ];
+      for (const [cx, cy] of corners) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = SELECT_BLUE;
+        ctx.stroke();
+      }
     }
 
-    // Active hovered or dragged split divider rail
+    // Active hovered or dragged divider rail
     const activeDiv = dragRef.current?.divider ?? hoveredDivider;
     if (activeDiv) {
-      ctx.fillStyle = SIGNAL;
+      ctx.fillStyle = SELECT_BLUE;
       if (activeDiv.direction === 'horizontal') {
         ctx.fillRect(
           originX + activeDiv.position * cellW - 1.5,
@@ -295,10 +342,11 @@ export const CanvasViewport: React.FC = () => {
     hoveredNodeId,
     selectedNodeId,
     hoveredDivider,
+    dropHover,
     zoom,
   ]);
 
-  const localCoords = (e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
+  const localCoords = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = canvasRef.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
@@ -348,12 +396,7 @@ export const CanvasViewport: React.FC = () => {
       return;
     }
 
-    if (
-      activeModalId &&
-      frame.activeModal &&
-      frame.modalRect &&
-      hitRect(x, y, frame.modalRect, metrics.cellW, metrics.cellH, originX, originY)
-    ) {
+    if (activeModalId && frame.activeModal && frame.modalRect && hitRect(x, y, frame.modalRect, metrics.cellW, metrics.cellH, originX, originY)) {
       setHoveredNode(frame.activeModal.root.id);
       return;
     }
@@ -392,12 +435,7 @@ export const CanvasViewport: React.FC = () => {
       return;
     }
 
-    if (
-      activeModalId &&
-      frame.activeModal &&
-      frame.modalRect &&
-      hitRect(x, y, frame.modalRect, metrics.cellW, metrics.cellH, originX, originY)
-    ) {
+    if (activeModalId && frame.activeModal && frame.modalRect && hitRect(x, y, frame.modalRect, metrics.cellW, metrics.cellH, originX, originY)) {
       selectNode(frame.activeModal.root.id);
       return;
     }
@@ -420,6 +458,31 @@ export const CanvasViewport: React.FC = () => {
     }
   };
 
+  const handleDragOver = (e: React.DragEvent<HTMLCanvasElement>): void => {
+    if (!e.dataTransfer.types.includes('application/tuicraft-widget')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+
+    const { x, y } = localCoords(e);
+    for (const w of frame.layout.widgets) {
+      if (hitRect(x, y, w.rect, metrics.cellW, metrics.cellH, originX, originY)) {
+        const zone = computeDropZone(x, y, w.rect, metrics.cellW, metrics.cellH, originX, originY);
+        setDropHover({ targetId: w.id, rect: w.rect, zone });
+        return;
+      }
+    }
+    setDropHover(null);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLCanvasElement>): void => {
+    e.preventDefault();
+    const kind = e.dataTransfer.getData('application/tuicraft-widget') as WidgetKind;
+    if (kind && dropHover) {
+      insertWidget(dropHover.targetId, kind, dropHover.zone);
+    }
+    setDropHover(null);
+  };
+
   const cursorClass = hoveredDivider
     ? hoveredDivider.direction === 'horizontal'
       ? 'cursor-col-resize'
@@ -427,33 +490,28 @@ export const CanvasViewport: React.FC = () => {
     : 'cursor-default';
 
   return (
-    <section
-      className="relative flex-1 min-w-0 bg-stage rounded-2xl border border-white/[0.08] overflow-hidden flex flex-col"
+    <main
+      className="relative flex-1 min-w-0 bg-canvas overflow-auto flex items-center justify-center p-8 select-none"
       aria-label="UI editor canvas"
     >
-      <div
-        className="flex-1 overflow-auto flex items-center justify-center p-8 select-none"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px)',
-          backgroundSize: '22px 22px',
-        }}
-      >
-        <div className="rounded-xl border border-white/[0.08] bg-[#151515] shadow-[0_30px_90px_rgba(0,0,0,0.68)] overflow-hidden">
-          <canvas
-            ref={canvasRef}
-            className={`block ${cursorClass}`}
-            onPointerMove={handlePointerMove}
-            onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={() => {
-              if (!dragRef.current) {
-                setHoveredDivider(null);
-                setHoveredNode(null);
-              }
-            }}
-          />
-        </div>
+      <div className="border border-[#262626] bg-[#111111] shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+        <canvas
+          ref={canvasRef}
+          className={`block ${cursorClass}`}
+          onPointerMove={handlePointerMove}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            if (!dragRef.current) {
+              setHoveredDivider(null);
+              setHoveredNode(null);
+            }
+          }}
+          onDragOver={handleDragOver}
+          onDragLeave={() => setDropHover(null)}
+          onDrop={handleDrop}
+        />
       </div>
-    </section>
+    </main>
   );
 };

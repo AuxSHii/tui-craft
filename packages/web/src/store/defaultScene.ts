@@ -29,7 +29,7 @@ export function createBlankScene(): TuiScene {
       border: 'rounded',
       focusable: false,
       props: {
-        content: 'Start from scratch — press H or V to split, or pick a template.',
+        content: 'Drag a component from the left panel onto any edge.',
       },
     },
     modals: [],

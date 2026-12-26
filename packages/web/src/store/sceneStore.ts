@@ -17,12 +17,15 @@ import {
   findFirstWidgetId,
   findSplitInScene,
   findWidgetInScene,
+  insertWidgetAtZone,
   locateNode,
   resizeDividerInScene,
   splitNodeInScene,
+  type DropZone,
 } from './treeOps';
 
-export type RailTab = 'tools' | 'style' | 'tree';
+export type LibraryTab = 'insert' | 'layers';
+export type RailMode = 'elements' | 'text' | 'templates' | 'overlays';
 
 const MAX_HISTORY = 60;
 
@@ -38,8 +41,10 @@ export interface WidgetPatch {
   fg?: string;
   bg?: string;
   borderColor?: string;
+  bold?: boolean;
   focusable?: boolean;
   kind?: WidgetNode['kind'];
+  props?: Record<string, unknown>;
 }
 
 export interface SceneStore {
@@ -47,7 +52,9 @@ export interface SceneStore {
   selectedNodeId: string | null;
   hoveredNodeId: string | null;
   activeModalId: string | null;
-  railTab: RailTab;
+  libraryTab: LibraryTab;
+  railMode: RailMode;
+  draggingKind: WidgetNode['kind'] | null;
   showGrid: boolean;
   showRulers: boolean;
   zoom: number;
@@ -58,7 +65,9 @@ export interface SceneStore {
   future: TuiScene[];
 
   // UI state
-  setRailTab: (tab: RailTab) => void;
+  setLibraryTab: (tab: LibraryTab) => void;
+  setRailMode: (mode: RailMode) => void;
+  setDraggingKind: (kind: WidgetNode['kind'] | null) => void;
   selectNode: (id: string | null) => void;
   setHoveredNode: (id: string | null) => void;
   toggleGrid: () => void;
@@ -74,6 +83,7 @@ export interface SceneStore {
   setTerminalSize: (width: number, height: number) => void;
   setTheme: (theme: ThemeId) => void;
   splitNode: (id: string, direction: SplitDirection) => void;
+  insertWidget: (targetId: string, kind: WidgetNode['kind'], zone: DropZone) => void;
   deleteNode: (id: string) => void;
   updateConstraint: (splitId: string, index: number, constraint: Constraint) => void;
   nudgeSelectedConstraint: (delta: number) => void;
@@ -109,7 +119,9 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   selectedNodeId: initialScene.root.id,
   hoveredNodeId: null,
   activeModalId: null,
-  railTab: 'tools',
+  libraryTab: 'insert',
+  railMode: 'elements',
+  draggingKind: null,
   showGrid: false,
   showRulers: true,
   zoom: 1,
@@ -118,7 +130,9 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   past: [],
   future: [],
 
-  setRailTab: (tab) => set({ railTab: tab }),
+  setLibraryTab: (tab) => set({ libraryTab: tab }),
+  setRailMode: (mode) => set({ railMode: mode, libraryTab: 'insert' }),
+  setDraggingKind: (kind) => set({ draggingKind: kind }),
   selectNode: (id) => set({ selectedNodeId: id }),
   setHoveredNode: (id) => set({ hoveredNodeId: id }),
   toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
@@ -196,6 +210,22 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       future: [],
       scene: next,
       selectedNodeId: newId,
+    }));
+  },
+
+  insertWidget: (targetId, kind, zone) => {
+    const prev = get().scene;
+    let newId: string | null = null;
+    const next = produce(prev, (draft) => {
+      newId = insertWidgetAtZone(draft, targetId, kind, zone);
+    });
+    if (!newId) return;
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+      selectedNodeId: newId,
+      draggingKind: null,
     }));
   },
 
@@ -277,8 +307,10 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       if (patch.fg !== undefined) widget.fg = patch.fg;
       if (patch.bg !== undefined) widget.bg = patch.bg;
       if (patch.borderColor !== undefined) widget.borderColor = patch.borderColor;
+      if (patch.bold !== undefined) widget.bold = patch.bold;
       if (patch.focusable !== undefined) widget.focusable = patch.focusable;
       if (patch.kind !== undefined) widget.kind = patch.kind;
+      if (patch.props !== undefined) widget.props = { ...widget.props, ...patch.props };
     });
     set((s) => ({
       past: pushPast(s.past, prev),
@@ -303,7 +335,6 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       scene: next,
       activeModalId: modalId,
       selectedNodeId: widgetId,
-      railTab: 'style',
     }));
   },
 
