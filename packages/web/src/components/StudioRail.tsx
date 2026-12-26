@@ -1,12 +1,26 @@
-import type { Alignment, BorderStyle, Constraint, LayoutNode, ModalAnchor } from '@tuicraft/core';
-import React from 'react';
+import {
+  serializeScene,
+  type Alignment,
+  type BorderStyle,
+  type Constraint,
+  type LayoutNode,
+  type ModalAnchor,
+} from '@tuicraft/core';
+import React, { useRef } from 'react';
+import { PRESET_OPTIONS } from '../store/defaultScene';
 import { useSceneStore, type RailTab } from '../store/sceneStore';
 import { THEME_LIST } from '../store/themes';
 import { locateNode } from '../store/treeOps';
 
 const BORDER_OPTIONS: BorderStyle[] = ['none', 'single', 'rounded', 'double', 'ascii'];
 const CONSTRAINT_KINDS: Constraint['kind'][] = ['length', 'percentage', 'min', 'max', 'fill'];
-const SWATCH_COLORS = ['#efece6', '#f26430', '#fabd2f', '#5ce1c6', '#7aa2f7', '#cba6f7'] as const;
+const SWATCH_COLORS = ['#f5f4f0', '#f26430', '#fabd2f', '#5ce1c6', '#7aa2f7', '#cba6f7'] as const;
+const SIZE_PRESETS = [
+  { label: '60×20', w: 60, h: 20 },
+  { label: '80×24', w: 80, h: 24 },
+  { label: '92×28', w: 92, h: 28 },
+  { label: '120×36', w: 120, h: 36 },
+] as const;
 
 function formatConstraint(c: Constraint): string {
   switch (c.kind) {
@@ -47,16 +61,16 @@ const TreeRow: React.FC<TreeRowProps> = ({ node, depth, constraint }) => {
             selectNode(node.id);
           }}
           style={{ paddingLeft: padLeft }}
-          className={`w-full pr-2.5 py-1.5 flex items-center justify-between text-xs rounded-md transition-colors ${
+          className={`w-full pr-2.5 py-1.5 flex items-center justify-between text-[12px] rounded-lg transition-colors ${
             selected
-              ? 'bg-signal/15 text-signal border border-signal/40'
-              : 'text-muted hover:text-ink hover:bg-[#1f1f1f] border border-transparent'
+              ? 'bg-signal/15 text-signal'
+              : 'text-muted hover:text-ink hover:bg-white/[0.04]'
           }`}
         >
           <span className="font-medium truncate">
             {node.direction === 'horizontal' ? 'Columns' : 'Rows'}
           </span>
-          {constraint && <span className="font-mono text-[10px] opacity-80">{formatConstraint(constraint)}</span>}
+          {constraint && <span className="font-mono text-[10px] opacity-75">{formatConstraint(constraint)}</span>}
         </button>
         {node.children.map((child, idx) => (
           <TreeRow
@@ -78,10 +92,10 @@ const TreeRow: React.FC<TreeRowProps> = ({ node, depth, constraint }) => {
         selectNode(node.id);
       }}
       style={{ paddingLeft: padLeft }}
-      className={`w-full pr-2.5 py-1.5 flex items-center justify-between text-xs rounded-md transition-colors ${
+      className={`w-full pr-2.5 py-1.5 flex items-center justify-between text-[12px] rounded-lg transition-colors ${
         selected
-          ? 'bg-signal/15 text-ink border border-signal/50'
-          : 'text-[#d4cfc6] hover:text-ink hover:bg-[#1f1f1f] border border-transparent'
+          ? 'bg-signal/15 text-ink'
+          : 'text-ink/80 hover:text-ink hover:bg-white/[0.04]'
       }`}
     >
       <span className="truncate">{node.title || node.kind}</span>
@@ -94,6 +108,8 @@ const TreeRow: React.FC<TreeRowProps> = ({ node, depth, constraint }) => {
 };
 
 export const StudioRail: React.FC = () => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const scene = useSceneStore((s) => s.scene);
   const selectedNodeId = useSceneStore((s) => s.selectedNodeId);
   const activeModalId = useSceneStore((s) => s.activeModalId);
@@ -112,26 +128,58 @@ export const StudioRail: React.FC = () => {
   const updateConstraint = useSceneStore((s) => s.updateConstraint);
   const flipSplitDirection = useSceneStore((s) => s.flipSplitDirection);
   const setTheme = useSceneStore((s) => s.setTheme);
+  const setTerminalSize = useSceneStore((s) => s.setTerminalSize);
+  const loadPreset = useSceneStore((s) => s.loadPreset);
   const toggleGrid = useSceneStore((s) => s.toggleGrid);
   const toggleRulers = useSceneStore((s) => s.toggleRulers);
   const setZoom = useSceneStore((s) => s.setZoom);
+  const importSceneJson = useSceneStore((s) => s.importSceneJson);
+  const showToast = useSceneStore((s) => s.showToast);
+
+  const handleExport = (): void => {
+    const json = serializeScene(scene);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const slug = scene.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layout';
+    link.href = url;
+    link.download = `${slug}.tui.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${slug}.tui.json`);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const res = importSceneJson(content);
+      if (!res.ok) {
+        showToast(res.diagnostics[0]?.message ?? 'Invalid .tui.json file', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const tabs: Array<{ id: RailTab; label: string }> = [
     { id: 'tools', label: 'Tools' },
     { id: 'style', label: 'Style' },
-    { id: 'tree', label: 'Tree' },
+    { id: 'tree', label: 'Layers' },
   ];
 
   const renderTools = () => (
     <div className="p-3.5 space-y-5 overflow-y-auto flex-1">
-      {/* Split & Layout actions */}
+      {/* Layout actions */}
       <div className="space-y-2">
-        <p className="text-[11px] font-medium text-muted">Layout</p>
+        <p className="text-[11px] font-medium text-muted px-0.5">Structure</p>
         <button
           type="button"
           onClick={() => selectedNodeId && splitNode(selectedNodeId, 'horizontal')}
           disabled={!selectedNodeId}
-          className="tactile-btn w-full h-9 px-3 justify-between text-xs"
+          className="tactile-btn w-full h-9 px-3 justify-between text-[12.5px]"
         >
           <span>Split horizontal</span>
           <span className="keycap">H</span>
@@ -140,36 +188,56 @@ export const StudioRail: React.FC = () => {
           type="button"
           onClick={() => selectedNodeId && splitNode(selectedNodeId, 'vertical')}
           disabled={!selectedNodeId}
-          className="tactile-btn w-full h-9 px-3 justify-between text-xs"
+          className="tactile-btn w-full h-9 px-3 justify-between text-[12.5px]"
         >
           <span>Split vertical</span>
           <span className="keycap">V</span>
         </button>
         <div className="grid grid-cols-2 gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={addModal}
-            className="tactile-btn h-8 px-2 text-xs"
-          >
+          <button type="button" onClick={addModal} className="tactile-btn h-8 px-2 text-[12px]">
             + Modal
           </button>
           <button
             type="button"
             onClick={() => selectedNodeId && deleteNode(selectedNodeId)}
             disabled={!selectedNodeId}
-            className="tactile-btn h-8 px-2 text-xs text-[#f09b88]"
+            className="tactile-btn h-8 px-2 text-[12px] text-[#f2a08c]"
           >
             Remove
           </button>
         </div>
       </div>
 
-      {/* Tactile pill switches inspired by your sketch */}
-      <div className="space-y-2.5 pt-3 border-t border-frame/70">
-        <p className="text-[11px] font-medium text-muted">Canvas</p>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-[#121212] border border-frame rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-ink">Grid</span>
+      {/* Canvas size & view switches */}
+      <div className="space-y-2.5 pt-4 border-t border-white/[0.07]">
+        <div className="flex items-center justify-between px-0.5">
+          <p className="text-[11px] font-medium text-muted">Canvas</p>
+          <span className="font-mono text-[10px] text-muted tabular-nums">
+            {scene.width}×{scene.height}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-4 gap-1 bg-black/30 p-0.5 rounded-lg border border-white/[0.07]">
+          {SIZE_PRESETS.map((p) => {
+            const active = scene.width === p.w && scene.height === p.h;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => setTerminalSize(p.w, p.h)}
+                className={`h-6 rounded-md font-mono text-[10px] tabular-nums transition-colors ${
+                  active ? 'bg-control text-ink shadow-sm' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {p.w}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="bg-black/25 border border-white/[0.07] rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+            <span className="text-[12px] text-ink/90">Grid</span>
             <button
               type="button"
               role="switch"
@@ -182,8 +250,8 @@ export const StudioRail: React.FC = () => {
               <span className="pill-toggle-thumb" />
             </button>
           </div>
-          <div className="bg-[#121212] border border-frame rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-ink">Rulers</span>
+          <div className="bg-black/25 border border-white/[0.07] rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+            <span className="text-[12px] text-ink/90">Rulers</span>
             <button
               type="button"
               role="switch"
@@ -198,9 +266,8 @@ export const StudioRail: React.FC = () => {
           </div>
         </div>
 
-        {/* Zoom stepper */}
-        <div className="flex items-center justify-between bg-[#121212] border border-frame rounded-lg px-2.5 py-1.5">
-          <span className="text-xs text-muted">Zoom</span>
+        <div className="flex items-center justify-between bg-black/25 border border-white/[0.07] rounded-lg px-2.5 py-1.5">
+          <span className="text-[12px] text-muted">Zoom</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -225,11 +292,11 @@ export const StudioRail: React.FC = () => {
         </div>
       </div>
 
-      {/* Poolsuite-inspired square theme swatches */}
-      <div className="space-y-2.5 pt-3 border-t border-frame/70">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] font-medium text-muted">Terminal theme</p>
-          <span className="text-[11px] text-ink">
+      {/* Theme swatches */}
+      <div className="space-y-2.5 pt-4 border-t border-white/[0.07]">
+        <div className="flex items-center justify-between px-0.5">
+          <p className="text-[11px] font-medium text-muted">Theme</p>
+          <span className="text-[11px] text-ink/90">
             {THEME_LIST.find((t) => t.id === scene.theme)?.name}
           </span>
         </div>
@@ -244,13 +311,15 @@ export const StudioRail: React.FC = () => {
                 aria-label={`Select ${theme.name} theme`}
                 onClick={() => setTheme(theme.id)}
                 style={{ backgroundColor: theme.bg }}
-                className={`h-10 rounded-md border flex items-center justify-center shadow-[1px_2px_0_#050505] transition-transform active:translate-y-[1px] ${
-                  active ? 'border-signal ring-1 ring-signal' : 'border-[#454545] hover:border-[#6a6a6a]'
+                className={`h-9 rounded-lg border flex items-center justify-center transition-all ${
+                  active
+                    ? 'border-signal ring-1 ring-signal/70'
+                    : 'border-white/10 hover:border-white/25'
                 }`}
               >
                 <span
                   style={{ backgroundColor: theme.swatch }}
-                  className="w-4 h-4 rounded-sm flex items-center justify-center text-[10px] font-bold text-[#111111]"
+                  className="w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[9px] font-bold text-[#111]"
                 >
                   {active ? '✓' : ''}
                 </span>
@@ -260,13 +329,23 @@ export const StudioRail: React.FC = () => {
         </div>
       </div>
 
-      {/* Coming up in Phase 3 */}
-      <div className="pt-3 border-t border-frame/70">
-        <div className="rounded-lg border border-dashed border-frame bg-[#131313] p-3 space-y-1">
-          <p className="text-xs font-medium text-ink">Fonts, colors & widgets</p>
-          <p className="text-[11px] text-muted leading-relaxed">
-            Full 8-widget palette and cursive/image RasterArt studio plug right in here in Phase 3.
-          </p>
+      {/* Optional prebuilt templates */}
+      <div className="space-y-2 pt-4 border-t border-white/[0.07]">
+        <p className="text-[11px] font-medium text-muted px-0.5">Start from template</p>
+        <div className="space-y-1.5">
+          {PRESET_OPTIONS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => loadPreset(preset.id)}
+              className="w-full px-2.5 py-2 rounded-lg bg-black/25 hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] text-left transition-colors"
+            >
+              <div className="text-[12px] font-medium text-ink">{preset.name}</div>
+              <div className="text-[10.5px] text-muted leading-snug mt-0.5">
+                {preset.description}
+              </div>
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -275,9 +354,9 @@ export const StudioRail: React.FC = () => {
   const renderStyle = () => {
     if (!selectedNodeId) {
       return (
-        <div className="p-4 flex-1 flex items-center justify-center text-center">
-          <p className="text-xs text-muted leading-relaxed">
-            Click any pane or overlay on the canvas to adjust its constraint, border, title, and color.
+        <div className="p-5 flex-1 flex items-center justify-center text-center">
+          <p className="text-[12px] text-muted leading-relaxed">
+            Select any pane or overlay on the canvas to adjust its constraint, border, title, and color.
           </p>
         </div>
       );
@@ -292,7 +371,7 @@ export const StudioRail: React.FC = () => {
       return (
         <div className="p-3.5 space-y-4 overflow-y-auto flex-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-ink truncate">{activeModal.name}</h3>
+            <h3 className="text-[12.5px] font-semibold text-ink truncate">{activeModal.name}</h3>
             <span className="font-mono text-[10px] text-signal">modal</span>
           </div>
 
@@ -305,7 +384,7 @@ export const StudioRail: React.FC = () => {
                 max={100}
                 value={activeModal.widthPercent}
                 onChange={(e) => updateModal(activeModal.id, { widthPercent: Number(e.target.value) })}
-                className="tactile-input w-full h-8 px-2 font-mono text-xs tabular-nums"
+                className="tactile-input w-full h-8 px-2.5 font-mono text-xs tabular-nums"
               />
             </label>
             <label className="space-y-1">
@@ -316,7 +395,7 @@ export const StudioRail: React.FC = () => {
                 max={100}
                 value={activeModal.heightPercent}
                 onChange={(e) => updateModal(activeModal.id, { heightPercent: Number(e.target.value) })}
-                className="tactile-input w-full h-8 px-2 font-mono text-xs tabular-nums"
+                className="tactile-input w-full h-8 px-2.5 font-mono text-xs tabular-nums"
               />
             </label>
           </div>
@@ -326,7 +405,7 @@ export const StudioRail: React.FC = () => {
             <select
               value={activeModal.anchor}
               onChange={(e) => updateModal(activeModal.id, { anchor: e.target.value as ModalAnchor })}
-              className="tactile-input w-full h-8 px-2 text-xs"
+              className="tactile-input w-full h-8 px-2.5 text-xs"
             >
               <option value="center">Center</option>
               <option value="top">Top</option>
@@ -334,8 +413,8 @@ export const StudioRail: React.FC = () => {
             </select>
           </label>
 
-          <div className="flex items-center justify-between bg-[#121212] border border-frame rounded-lg px-2.5 py-2">
-            <span className="text-xs text-ink">Dim backdrop</span>
+          <div className="flex items-center justify-between bg-black/25 border border-white/[0.07] rounded-lg px-2.5 py-2">
+            <span className="text-[12px] text-ink/90">Dim backdrop</span>
             <button
               type="button"
               role="switch"
@@ -348,14 +427,14 @@ export const StudioRail: React.FC = () => {
             </button>
           </div>
 
-          <div className="pt-3 border-t border-frame/70 space-y-2.5">
+          <div className="pt-3 border-t border-white/[0.07] space-y-2.5">
             <label className="space-y-1 block">
               <span className="text-[11px] text-muted block">Title</span>
               <input
                 type="text"
                 value={w.title}
                 onChange={(e) => updateWidget(w.id, { title: e.target.value })}
-                className="tactile-input w-full h-8 px-2 text-xs"
+                className="tactile-input w-full h-8 px-2.5 text-xs"
               />
             </label>
             <label className="space-y-1 block">
@@ -363,7 +442,7 @@ export const StudioRail: React.FC = () => {
               <select
                 value={w.border}
                 onChange={(e) => updateWidget(w.id, { border: e.target.value as BorderStyle })}
-                className="tactile-input w-full h-8 px-2 text-xs"
+                className="tactile-input w-full h-8 px-2.5 text-xs"
               >
                 {BORDER_OPTIONS.map((b) => (
                   <option key={b} value={b}>
@@ -377,7 +456,7 @@ export const StudioRail: React.FC = () => {
           <button
             type="button"
             onClick={() => deleteNode(activeModal.id)}
-            className="tactile-btn w-full h-8 text-xs text-[#f09b88]"
+            className="tactile-btn w-full h-8 text-xs text-[#f2a08c]"
           >
             Remove modal
           </button>
@@ -392,8 +471,7 @@ export const StudioRail: React.FC = () => {
       );
     }
 
-    const parentConstraint =
-      loc.parentSplit ? loc.parentSplit.constraints[loc.childIndex] : undefined;
+    const parentConstraint = loc.parentSplit ? loc.parentSplit.constraints[loc.childIndex] : undefined;
 
     const renderConstraintBlock = () => {
       if (!loc.parentSplit || !parentConstraint) return null;
@@ -402,7 +480,7 @@ export const StudioRail: React.FC = () => {
       const val = parentConstraint.kind === 'fill' ? parentConstraint.weight : parentConstraint.value;
 
       return (
-        <div className="space-y-2 pb-3 border-b border-frame/70">
+        <div className="space-y-2 pb-3.5 border-b border-white/[0.07]">
           <p className="text-[11px] font-medium text-muted">Constraint</p>
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -439,7 +517,7 @@ export const StudioRail: React.FC = () => {
                   updateConstraint(parentId, idx, { kind: parentConstraint.kind, value: Math.max(0, Math.round(n)) });
                 }
               }}
-              className="tactile-input h-8 px-2 font-mono text-xs tabular-nums"
+              className="tactile-input h-8 px-2.5 font-mono text-xs tabular-nums"
             />
           </div>
         </div>
@@ -451,7 +529,7 @@ export const StudioRail: React.FC = () => {
       return (
         <div className="p-3.5 space-y-4 overflow-y-auto flex-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-ink">
+            <h3 className="text-[12.5px] font-semibold text-ink">
               {split.direction === 'horizontal' ? 'Columns' : 'Rows'}
             </h3>
             <span className="font-mono text-[10px] text-muted">{split.children.length} slots</span>
@@ -472,13 +550,13 @@ export const StudioRail: React.FC = () => {
     return (
       <div className="p-3.5 space-y-4 overflow-y-auto flex-1">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-ink truncate">{w.title || w.id}</h3>
+          <h3 className="text-[12.5px] font-semibold text-ink truncate">{w.title || w.id}</h3>
           <span className="font-mono text-[10px] text-signal">{w.kind}</span>
         </div>
 
         {renderConstraintBlock()}
 
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <label className="space-y-1 block">
             <span className="text-[11px] text-muted block">Title</span>
             <input
@@ -486,7 +564,7 @@ export const StudioRail: React.FC = () => {
               value={w.title}
               onChange={(e) => updateWidget(w.id, { title: e.target.value })}
               placeholder="Untitled"
-              className="tactile-input w-full h-8 px-2 text-xs"
+              className="tactile-input w-full h-8 px-2.5 text-xs"
             />
           </label>
 
@@ -519,7 +597,6 @@ export const StudioRail: React.FC = () => {
             </label>
           </div>
 
-          {/* Color swatch picker */}
           <div className="space-y-1.5 pt-1">
             <span className="text-[11px] text-muted block">Accent color</span>
             <div className="grid grid-cols-6 gap-1.5">
@@ -532,8 +609,8 @@ export const StudioRail: React.FC = () => {
                     aria-label={`Set color ${hex}`}
                     onClick={() => updateWidget(w.id, { fg: hex })}
                     style={{ backgroundColor: hex }}
-                    className={`h-7 rounded border text-[10px] font-bold text-[#111111] shadow-[1px_1px_0_#000] flex items-center justify-center ${
-                      active ? 'border-white ring-1 ring-signal' : 'border-[#454545]'
+                    className={`h-7 rounded-md border text-[10px] font-bold text-[#111] flex items-center justify-center transition-all ${
+                      active ? 'border-white ring-1 ring-signal' : 'border-white/15 hover:scale-105'
                     }`}
                   >
                     {active ? '✓' : ''}
@@ -543,8 +620,8 @@ export const StudioRail: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between bg-[#121212] border border-frame rounded-lg px-2.5 py-2">
-            <span className="text-xs text-ink">Tab focusable</span>
+          <div className="flex items-center justify-between bg-black/25 border border-white/[0.07] rounded-lg px-2.5 py-2">
+            <span className="text-[12px] text-ink/90">Tab focusable</span>
             <button
               type="button"
               role="switch"
@@ -567,13 +644,13 @@ export const StudioRail: React.FC = () => {
         <TreeRow node={scene.root} depth={0} />
       </div>
 
-      <div className="border-t border-frame/80 pt-2.5 space-y-1.5">
+      <div className="border-t border-white/[0.07] pt-2.5 space-y-1.5">
         <div className="flex items-center justify-between px-1">
           <span className="text-[11px] font-medium text-muted">Overlays</span>
           <button
             type="button"
             onClick={addModal}
-            className="text-[11px] text-signal hover:underline"
+            className="text-[11px] font-medium text-signal hover:underline"
           >
             + Add modal
           </button>
@@ -589,10 +666,10 @@ export const StudioRail: React.FC = () => {
                   key={modal.id}
                   type="button"
                   onClick={() => toggleModalPreview(modal.id)}
-                  className={`w-full px-2.5 py-1.5 rounded-md flex items-center justify-between text-xs border transition-colors ${
+                  className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[12px] border transition-colors ${
                     open
-                      ? 'bg-signal/15 text-signal border-signal/50'
-                      : 'bg-[#121212] text-ink border-frame hover:border-[#4a4a4a]'
+                      ? 'bg-signal/15 text-signal border-signal/40'
+                      : 'bg-black/25 text-ink border-white/[0.07] hover:border-white/20'
                   }`}
                 >
                   <span className="truncate">{modal.name}</span>
@@ -607,10 +684,10 @@ export const StudioRail: React.FC = () => {
   );
 
   return (
-    <aside className="w-[268px] shrink-0 bg-panel border border-frame rounded-2xl flex flex-col overflow-hidden">
-      {/* Tab switcher */}
-      <div className="p-2 border-b border-frame">
-        <div className="grid grid-cols-3 gap-1 bg-[#121212] border border-frame rounded-lg p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
+    <aside className="w-[264px] shrink-0 bg-panel border border-white/[0.08] rounded-2xl flex flex-col overflow-hidden">
+      {/* Segmented tab switcher */}
+      <div className="p-2.5 border-b border-white/[0.07]">
+        <div className="grid grid-cols-3 gap-0.5 bg-black/35 border border-white/[0.06] rounded-lg p-0.5">
           {tabs.map((tab) => {
             const active = railTab === tab.id;
             return (
@@ -618,9 +695,9 @@ export const StudioRail: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setRailTab(tab.id)}
-                className={`h-7 rounded-md text-xs font-medium transition-all ${
+                className={`h-7 rounded-md text-[12px] font-medium transition-all ${
                   active
-                    ? 'bg-control text-ink border border-[#454545] shadow-[1px_1px_0_#000]'
+                    ? 'bg-control text-ink shadow-[0_1px_2px_rgba(0,0,0,0.45)] border border-white/[0.09]'
                     : 'text-muted border border-transparent hover:text-ink'
                 }`}
               >
@@ -634,6 +711,31 @@ export const StudioRail: React.FC = () => {
       {railTab === 'tools' && renderTools()}
       {railTab === 'style' && renderStyle()}
       {railTab === 'tree' && renderTree()}
+
+      {/* Clean docked file actions footer (no chunky top bar buttons!) */}
+      <div className="p-2.5 border-t border-white/[0.07] grid grid-cols-2 gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,.tui.json,application/json"
+          className="hidden"
+          onChange={handleImport}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="tactile-btn h-8 text-[12px]"
+        >
+          Import
+        </button>
+        <button
+          type="button"
+          onClick={handleExport}
+          className="tactile-btn tactile-btn-signal h-8 text-[12px]"
+        >
+          Export
+        </button>
+      </div>
     </aside>
   );
 };

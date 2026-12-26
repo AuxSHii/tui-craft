@@ -1,5 +1,6 @@
 import { serializeScene } from '@tuicraft/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PRESET_OPTIONS } from '../store/defaultScene';
 import { useSceneStore } from '../store/sceneStore';
 import { THEME_LIST } from '../store/themes';
 
@@ -25,6 +26,7 @@ export const CommandPalette: React.FC = () => {
   const setTheme = useSceneStore((s) => s.setTheme);
   const undo = useSceneStore((s) => s.undo);
   const redo = useSceneStore((s) => s.redo);
+  const loadPreset = useSceneStore((s) => s.loadPreset);
   const showToast = useSceneStore((s) => s.showToast);
 
   const [query, setQuery] = useState('');
@@ -103,6 +105,15 @@ export const CommandPalette: React.FC = () => {
       },
     ];
 
+    for (const preset of PRESET_OPTIONS) {
+      items.push({
+        id: `preset-${preset.id}`,
+        label: `Load template: ${preset.name}`,
+        group: 'Template',
+        run: () => loadPreset(preset.id),
+      });
+    }
+
     for (const theme of THEME_LIST) {
       items.push({
         id: `theme-${theme.id}`,
@@ -113,7 +124,7 @@ export const CommandPalette: React.FC = () => {
     }
 
     return items;
-  }, [selectedNodeId, splitNode, addModal, deleteNode, toggleGrid, toggleRulers, undo, redo, scene, setTheme, showToast]);
+  }, [selectedNodeId, splitNode, addModal, deleteNode, toggleGrid, toggleRulers, undo, redo, loadPreset, scene, setTheme, showToast]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

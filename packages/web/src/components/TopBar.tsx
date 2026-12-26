@@ -1,110 +1,82 @@
-import { serializeScene } from '@tuicraft/core';
-import React, { useRef } from 'react';
+import React from 'react';
+import { PRESET_OPTIONS, type PresetId } from '../store/defaultScene';
 import { useSceneStore } from '../store/sceneStore';
 
-const SIZE_PRESETS = [
-  { label: '60×20', w: 60, h: 20 },
-  { label: '80×24', w: 80, h: 24 },
-  { label: '92×28', w: 92, h: 28 },
-  { label: '120×36', w: 120, h: 36 },
-] as const;
-
 export const TopBar: React.FC = () => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   const scene = useSceneStore((s) => s.scene);
   const canUndo = useSceneStore((s) => s.past.length > 0);
   const canRedo = useSceneStore((s) => s.future.length > 0);
 
   const setSceneName = useSceneStore((s) => s.setSceneName);
-  const setTerminalSize = useSceneStore((s) => s.setTerminalSize);
+  const loadPreset = useSceneStore((s) => s.loadPreset);
   const undo = useSceneStore((s) => s.undo);
   const redo = useSceneStore((s) => s.redo);
   const setCommandPaletteOpen = useSceneStore((s) => s.setCommandPaletteOpen);
-  const importSceneJson = useSceneStore((s) => s.importSceneJson);
-  const showToast = useSceneStore((s) => s.showToast);
-
-  const handleExport = (): void => {
-    const json = serializeScene(scene);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const slug = scene.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layout';
-    link.href = url;
-    link.download = `${slug}.tui.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast(`Exported ${slug}.tui.json`);
-  };
-
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = typeof reader.result === 'string' ? reader.result : '';
-      const res = importSceneJson(content);
-      if (!res.ok) {
-        showToast(res.diagnostics[0]?.message ?? 'Invalid .tui.json file', 'error');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
 
   return (
-    <header className="h-12 shrink-0 bg-panel border border-frame rounded-2xl px-3 flex items-center justify-between gap-3">
-      {/* Brand mark & editable scene name */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2 pr-3 border-r border-frame">
-          <div className="w-6 h-6 rounded-md bg-control border border-[#454545] shadow-[1px_1px_0_#000] flex items-center justify-center">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <rect x="1" y="1" width="12" height="12" rx="2" stroke="#f26430" strokeWidth="1.5" />
-              <line x1="6" y1="1" x2="6" y2="13" stroke="#efece6" strokeWidth="1.2" />
-              <line x1="6" y1="7.5" x2="13" y2="7.5" stroke="#efece6" strokeWidth="1.2" />
-            </svg>
-          </div>
-          <span className="font-bold text-[15px] tracking-tight text-ink">tuicraft</span>
+    <header className="h-11 shrink-0 px-2 flex items-center justify-between gap-4 select-none">
+      {/* Left: refined wordmark + unclipped editable scene name */}
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            className="shrink-0"
+            aria-hidden="true"
+          >
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3.2" stroke="#f26430" strokeWidth="1.6" />
+            <line x1="6.5" y1="1.5" x2="6.5" y2="14.5" stroke="#f5f4f0" strokeWidth="1.25" />
+            <line x1="6.5" y1="8.5" x2="14.5" y2="8.5" stroke="#f5f4f0" strokeWidth="1.25" />
+          </svg>
+          <span className="font-display font-semibold text-[15px] tracking-[-0.025em] text-ink">
+            tuicraft
+          </span>
         </div>
+
+        <span className="text-white/15 text-sm font-light">/</span>
 
         <input
           type="text"
           aria-label="Scene name"
           value={scene.name}
           onChange={(e) => setSceneName(e.target.value)}
-          className="h-7 w-40 sm:w-48 px-2.5 bg-transparent hover:bg-[#1e1e1e] focus:bg-[#121212] border border-transparent focus:border-signal rounded-md text-xs font-medium text-ink transition-colors truncate"
+          className="h-7 w-44 px-1.5 bg-transparent hover:bg-white/[0.05] focus:bg-white/[0.07] rounded-md text-[13px] font-medium text-ink/90 focus:text-ink tracking-[-0.01em] focus:outline-none transition-colors"
         />
       </div>
 
-      {/* Terminal size preset switcher */}
-      <div className="hidden md:flex items-center gap-1 bg-[#121212] border border-frame rounded-lg p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
-        {SIZE_PRESETS.map((p) => {
-          const active = scene.width === p.w && scene.height === p.h;
-          return (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => setTerminalSize(p.w, p.h)}
-              className={`h-6 px-2.5 rounded-md font-mono text-[11px] tabular-nums transition-all ${
-                active
-                  ? 'bg-control text-ink border border-[#454545] shadow-[1px_1px_0_#000]'
-                  : 'text-muted border border-transparent hover:text-ink'
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Right: quiet borderless controls (no chunky boxes!) */}
+      <div className="flex items-center gap-1 shrink-0">
+        <label className="sr-only" htmlFor="template-select">
+          Load template
+        </label>
+        <select
+          id="template-select"
+          value=""
+          onChange={(e) => {
+            if (e.target.value) loadPreset(e.target.value as PresetId);
+          }}
+          className="h-7 px-2 bg-transparent hover:bg-white/[0.06] rounded-md text-[12px] font-medium text-muted hover:text-ink cursor-pointer focus:outline-none transition-colors"
+        >
+          <option value="" disabled className="bg-[#18181b] text-ink">
+            Templates
+          </option>
+          {PRESET_OPTIONS.map((p) => (
+            <option key={p.id} value={p.id} className="bg-[#18181b] text-ink">
+              {p.name}
+            </option>
+          ))}
+        </select>
 
-      {/* Actions */}
-      <div className="flex items-center gap-1.5">
+        <span className="w-px h-3.5 bg-white/10 mx-1.5" />
+
         <button
           type="button"
           onClick={undo}
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
-          className="tactile-btn h-7 px-2.5 text-xs"
+          className="ghost-btn h-7 px-2 text-[12px]"
         >
           Undo
         </button>
@@ -113,43 +85,21 @@ export const TopBar: React.FC = () => {
           onClick={redo}
           disabled={!canRedo}
           title="Redo (Ctrl+Y)"
-          className="tactile-btn h-7 px-2.5 text-xs"
+          className="ghost-btn h-7 px-2 text-[12px]"
         >
           Redo
         </button>
 
+        <span className="w-px h-3.5 bg-white/10 mx-1.5" />
+
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          title="Open command palette (Ctrl+K)"
-          className="tactile-btn h-7 px-2.5 text-xs hidden sm:inline-flex"
+          title="Command palette (Ctrl+K)"
+          className="ghost-btn h-7 px-2 text-[12px]"
         >
-          <span className="text-muted">Commands</span>
-          <span className="keycap">Ctrl+K</span>
-        </button>
-
-        <div className="w-px h-5 bg-frame mx-0.5" />
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,.tui.json,application/json"
-          className="hidden"
-          onChange={handleImportFile}
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="tactile-btn h-7 px-2.5 text-xs"
-        >
-          Import
-        </button>
-        <button
-          type="button"
-          onClick={handleExport}
-          className="tactile-btn tactile-btn-signal h-7 px-3 text-xs"
-        >
-          Export
+          <span>Search</span>
+          <span className="keycap">⌘K</span>
         </button>
       </div>
     </header>

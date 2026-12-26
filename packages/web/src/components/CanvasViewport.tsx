@@ -1,4 +1,4 @@
-import { isBoxDrawingChar, resolveLayoutTree, type LayoutDivider, type Rect } from '@tuicraft/core';
+import { isBoxDrawingChar, type LayoutDivider, type Rect } from '@tuicraft/core';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { renderPreviewFrame } from '../store/previewRenderer';
 import { useSceneStore } from '../store/sceneStore';
@@ -104,7 +104,7 @@ export const CanvasViewport: React.FC = () => {
       ctx.lineTo(originX - 0.5, totalH);
       ctx.stroke();
 
-      ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = '10px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
       ctx.fillStyle = '#75716a';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
@@ -156,9 +156,9 @@ export const CanvasViewport: React.FC = () => {
     }
 
     // Pass 2: custom vector box-drawing + monospace glyphs
-    const regularFont = `${fontSize}px "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace`;
-    const boldFont = `600 ${fontSize}px "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace`;
-    const italicFont = `italic ${fontSize}px "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace`;
+    const regularFont = `${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
+    const boldFont = `600 ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
+    const italicFont = `italic ${fontSize}px "SF Mono", "JetBrains Mono", Menlo, ui-monospace, monospace`;
     let activeFont = '';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
@@ -246,17 +246,17 @@ export const CanvasViewport: React.FC = () => {
       ctx.fillRect(sx + sw - tick + 1, sy + sh - 1, tick, 2);
       ctx.fillRect(sx + sw - 1, sy + sh - tick + 1, 2, tick);
 
-      ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
-      const labelW = ctx.measureText(selLabel).width + 12;
-      const pillH = 16;
+      ctx.font = '600 9.5px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
+      const labelW = ctx.measureText(selLabel).width + 10;
+      const pillH = 14;
       const pillX = Math.max(originX, sx + sw - labelW);
       const pillY = sy >= originY + pillH ? sy - pillH : sy + 2;
       ctx.fillStyle = SIGNAL;
       ctx.fillRect(pillX, pillY, labelW, pillH);
-      ctx.fillStyle = '#111111';
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(selLabel, pillX + 6, pillY + pillH / 2 + 0.5);
+      ctx.fillText(selLabel, pillX + 5, pillY + pillH / 2 + 0.5);
     }
 
     // Active hovered or dragged split divider rail
@@ -420,15 +420,6 @@ export const CanvasViewport: React.FC = () => {
     }
   };
 
-  // Quiet bottom-right status pill showing active selection & cells
-  const statusLabel = useMemo(() => {
-    if (!selectedNodeId) return `${scene.width}×${scene.height} cells`;
-    const layout = resolveLayoutTree(scene.root, { x: 0, y: 0, width: scene.width, height: scene.height });
-    const w = layout.widgetMap.get(selectedNodeId);
-    if (w) return `${w.widget.title || w.widget.kind}  ${w.rect.width}×${w.rect.height}`;
-    return selectedNodeId;
-  }, [scene, selectedNodeId]);
-
   const cursorClass = hoveredDivider
     ? hoveredDivider.direction === 'horizontal'
       ? 'cursor-col-resize'
@@ -437,17 +428,17 @@ export const CanvasViewport: React.FC = () => {
 
   return (
     <section
-      className="relative flex-1 min-w-0 bg-stage rounded-2xl border border-frame overflow-hidden flex flex-col"
+      className="relative flex-1 min-w-0 bg-stage rounded-2xl border border-white/[0.08] overflow-hidden flex flex-col"
       aria-label="UI editor canvas"
     >
       <div
-        className="flex-1 overflow-auto flex items-center justify-center p-7 select-none"
+        className="flex-1 overflow-auto flex items-center justify-center p-8 select-none"
         style={{
-          backgroundImage: 'radial-gradient(rgba(239, 236, 230, 0.08) 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px)',
           backgroundSize: '22px 22px',
         }}
       >
-        <div className="rounded-lg border border-[#2d2d2d] bg-[#151515] shadow-[0_24px_70px_rgba(0,0,0,0.6)] overflow-hidden">
+        <div className="rounded-xl border border-white/[0.08] bg-[#151515] shadow-[0_30px_90px_rgba(0,0,0,0.68)] overflow-hidden">
           <canvas
             ref={canvasRef}
             className={`block ${cursorClass}`}
@@ -462,37 +453,6 @@ export const CanvasViewport: React.FC = () => {
             }}
           />
         </div>
-      </div>
-
-      {/* Minimal floating corner telemetry chip */}
-      <div className="pointer-events-none absolute bottom-3.5 right-4 flex items-center gap-2">
-        <span className="h-6 px-2.5 rounded-md bg-panel/95 border border-frame text-[11px] font-mono text-ink flex items-center gap-2 shadow-[1px_2px_0_#050505]">
-          <span className="w-1.5 h-1.5 rounded-full bg-signal" />
-          <span>{statusLabel}</span>
-        </span>
-        <span className="h-6 px-2 rounded-md bg-panel/95 border border-frame text-[11px] font-mono text-muted flex items-center tabular-nums shadow-[1px_2px_0_#050505]">
-          {Math.round(zoom * 100)}%
-        </span>
-      </div>
-
-      {/* Subtle shortcut chips in bottom-left */}
-      <div className="pointer-events-none hidden lg:flex absolute bottom-3.5 left-4 items-center gap-2.5 text-[11px] text-muted">
-        <span className="flex items-center gap-1">
-          <span className="keycap">H</span>
-          <span>Split</span>
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="keycap">V</span>
-          <span>Stack</span>
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="keycap">Del</span>
-          <span>Remove</span>
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="keycap">Ctrl+K</span>
-          <span>Actions</span>
-        </span>
       </div>
     </section>
   );

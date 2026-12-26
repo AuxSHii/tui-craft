@@ -1,6 +1,42 @@
 import { SCENE_VERSION, type TuiScene } from '@tuicraft/core';
 
-export function createDefaultScene(): TuiScene {
+export type PresetId = 'blank' | 'midnight-radio' | 'system-monitor';
+
+export interface PresetOption {
+  id: PresetId;
+  name: string;
+  description: string;
+  create: () => TuiScene;
+}
+
+export function createBlankScene(): TuiScene {
+  return {
+    version: SCENE_VERSION,
+    name: 'Untitled',
+    description: 'Blank starter canvas',
+    width: 80,
+    height: 24,
+    theme: 'tokyo-night',
+    state: {},
+    keybindings: [{ key: 'q', action: 'Quit', description: 'Exit application' }],
+    animations: [],
+    root: {
+      id: 'canvas-root',
+      type: 'widget',
+      kind: 'block',
+      title: 'Canvas',
+      titleAlign: 'left',
+      border: 'rounded',
+      focusable: false,
+      props: {
+        content: 'Start from scratch — press H or V to split, or pick a template.',
+      },
+    },
+    modals: [],
+  };
+}
+
+export function createMidnightRadioScene(): TuiScene {
   return {
     version: SCENE_VERSION,
     name: 'Midnight Radio',
@@ -10,7 +46,6 @@ export function createDefaultScene(): TuiScene {
     theme: 'gruvbox-dark',
     state: {
       activeTab: { type: 'number', mock: 0, description: 'Current view tab index' },
-      cpuPercent: { type: 'number', mock: 64, description: 'CPU load percentage' },
       progressPct: { type: 'number', mock: 42, description: 'Track playback progress' },
       spectrum: {
         type: 'number[]',
@@ -90,7 +125,7 @@ export function createDefaultScene(): TuiScene {
                 source: 'text',
                 renderMode: 'braille',
                 text: 'tuicraft',
-                subtitle: 'Half-Block & Braille typography lands in Phase 3',
+                subtitle: 'Typography & image art canvas',
               },
             },
             {
@@ -195,4 +230,155 @@ export function createDefaultScene(): TuiScene {
       },
     ],
   };
+}
+
+export function createSystemMonitorScene(): TuiScene {
+  return {
+    version: SCENE_VERSION,
+    name: 'System Monitor',
+    description: 'CPU, memory, sparklines, and status bar',
+    width: 92,
+    height: 28,
+    theme: 'tokyo-night',
+    state: {
+      cpuPct: { type: 'number', mock: 64 },
+      memPct: { type: 'number', mock: 48 },
+      cpuHist: { type: 'number[]', mock: [22, 34, 48, 42, 66, 72, 58, 64, 70, 54, 49, 64] },
+      procs: {
+        type: 'string[]',
+        mock: [
+          '1420  rust-analyzer   28.4%  1.2G',
+          ' 891  node vite       12.1%  410M',
+          '3104  dockerd          6.8%  320M',
+          ' 772  postgres         4.2%  280M',
+        ],
+      },
+      mode: { type: 'string', mock: 'LIVE 2Hz' },
+    },
+    keybindings: [{ key: 'q', action: 'Quit', description: 'Exit monitor' }],
+    animations: [],
+    root: {
+      id: 'sm-root',
+      type: 'split',
+      direction: 'vertical',
+      constraints: [
+        { kind: 'length', value: 6 },
+        { kind: 'fill', weight: 1 },
+        { kind: 'length', value: 1 },
+      ],
+      children: [
+        {
+          id: 'sm-top',
+          type: 'split',
+          direction: 'horizontal',
+          constraints: [
+            { kind: 'percentage', value: 50 },
+            { kind: 'fill', weight: 1 },
+          ],
+          children: [
+            {
+              id: 'sm-gauges',
+              type: 'split',
+              direction: 'vertical',
+              constraints: [
+                { kind: 'fill', weight: 1 },
+                { kind: 'fill', weight: 1 },
+              ],
+              children: [
+                {
+                  id: 'sm-cpu',
+                  type: 'widget',
+                  kind: 'gauge',
+                  title: 'CPU',
+                  titleAlign: 'left',
+                  border: 'rounded',
+                  fg: '#7aa2f7',
+                  focusable: false,
+                  bind: 'cpuPct',
+                  props: { label: '8 cores' },
+                },
+                {
+                  id: 'sm-mem',
+                  type: 'widget',
+                  kind: 'gauge',
+                  title: 'Memory',
+                  titleAlign: 'left',
+                  border: 'rounded',
+                  fg: '#5ce1c6',
+                  focusable: false,
+                  bind: 'memPct',
+                  props: { label: '15 / 32 GB' },
+                },
+              ],
+            },
+            {
+              id: 'sm-spark',
+              type: 'widget',
+              kind: 'sparkline',
+              title: 'CPU History',
+              titleAlign: 'left',
+              border: 'rounded',
+              fg: '#bb9af7',
+              focusable: false,
+              bind: 'cpuHist',
+              props: { maxValue: 100 },
+            },
+          ],
+        },
+        {
+          id: 'sm-procs',
+          type: 'widget',
+          kind: 'list',
+          title: 'Processes',
+          titleAlign: 'left',
+          border: 'rounded',
+          focusable: true,
+          bind: 'procs',
+          props: { selectedIndex: 0, highlightSymbol: '▸ ' },
+        },
+        {
+          id: 'sm-status',
+          type: 'widget',
+          kind: 'statusbar',
+          title: '',
+          titleAlign: 'left',
+          border: 'none',
+          focusable: false,
+          bind: 'mode',
+          props: {
+            hints: [
+              { key: 'j/k', label: 'Select' },
+              { key: 'q', label: 'Quit' },
+            ],
+          },
+        },
+      ],
+    },
+    modals: [],
+  };
+}
+
+export const PRESET_OPTIONS: PresetOption[] = [
+  {
+    id: 'blank',
+    name: 'Blank Canvas',
+    description: 'Start fresh with a single open frame',
+    create: createBlankScene,
+  },
+  {
+    id: 'midnight-radio',
+    name: 'Midnight Radio',
+    description: 'Audio deck with art banner, queue & spectrum',
+    create: createMidnightRadioScene,
+  },
+  {
+    id: 'system-monitor',
+    name: 'System Monitor',
+    description: 'CPU/memory gauges, history & processes',
+    create: createSystemMonitorScene,
+  },
+];
+
+export function createDefaultScene(): TuiScene {
+  return createBlankScene();
 }

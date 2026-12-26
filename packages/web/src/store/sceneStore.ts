@@ -10,7 +10,7 @@ import {
 } from '@tuicraft/core';
 import { produce } from 'immer';
 import { create } from 'zustand';
-import { createDefaultScene } from './defaultScene';
+import { createDefaultScene, PRESET_OPTIONS, type PresetId } from './defaultScene';
 import {
   createNewModal,
   deleteNodeInScene,
@@ -69,6 +69,7 @@ export interface SceneStore {
   clearToast: () => void;
 
   // Scene mutations
+  loadPreset: (presetId: PresetId) => void;
   setSceneName: (name: string) => void;
   setTerminalSize: (width: number, height: number) => void;
   setTheme: (theme: ThemeId) => void;
@@ -105,7 +106,7 @@ const initialScene = createDefaultScene();
 
 export const useSceneStore = create<SceneStore>((set, get) => ({
   scene: initialScene,
-  selectedNodeId: 'art-stage',
+  selectedNodeId: initialScene.root.id,
   hoveredNodeId: null,
   activeModalId: null,
   railTab: 'tools',
@@ -126,6 +127,21 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   showToast: (message, tone = 'info') => set({ toast: { message, tone } }),
   clearToast: () => set({ toast: null }),
+
+  loadPreset: (presetId) => {
+    const preset = PRESET_OPTIONS.find((p) => p.id === presetId);
+    if (!preset) return;
+    const prev = get().scene;
+    const next = preset.create();
+    set((s) => ({
+      past: pushPast(s.past, prev),
+      future: [],
+      scene: next,
+      selectedNodeId: findFirstWidgetId(next.root),
+      activeModalId: null,
+      toast: { message: `Loaded ${preset.name}`, tone: 'info' },
+    }));
+  },
 
   setSceneName: (name) => {
     const trimmed = name.trim();
